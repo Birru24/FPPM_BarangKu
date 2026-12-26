@@ -33,7 +33,7 @@ Pilih salah satu cara debug di bawah:
 ### A. Debug di HP Android (Kabel USB)
 Pastikan **USB Debugging** di HP aktif, lalu jalankan:
 ```cmd
-adb reverse tcp:3000 tcp:3000
+"%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe" reverse tcp:3000 tcp:3000
 flutter run
 ```
 
@@ -59,5 +59,5 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000
   ```
 - **Uji deep link undangan di HP / Emulator:**
   ```cmd
-  adb shell am start -a android.intent.action.VIEW -d "barangku://daftar/x7k2p"
+  "%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe" shell am start -a android.intent.action.VIEW -d "barangku://daftar/x7k2p"
   ```

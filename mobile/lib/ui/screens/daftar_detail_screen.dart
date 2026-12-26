@@ -131,6 +131,47 @@ class _DaftarDetailScreenState extends State<DaftarDetailScreen> {
     }
   }
 
+  Future<void> _toggleArchive() async {
+    final d = _daftar;
+    final token = context.read<SessionController>().token;
+    if (d == null || token == null) return;
+    final nextVal = !d.diarsipkan;
+    try {
+      await context.read<SessionController>().api.setArsipDaftar(
+            token,
+            d.id,
+            diarsipkan: nextVal,
+          );
+      if (!mounted) return;
+      showSnack(
+        context,
+        nextVal
+            ? '"${d.judul}" diarsipkan dan siap dipakai lagi sebagai template.'
+            : '"${d.judul}" dikembalikan ke daftar aktif.',
+      );
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) showSnack(context, e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _addReminder() async {
+    final d = _daftar;
+    final token = context.read<SessionController>().token;
+    if (d == null || token == null) return;
+    try {
+      await context.read<SessionController>().api.createReminder(
+            token,
+            daftarId: d.id,
+            judul: 'Pengingat: ${d.judul}',
+            pesan: 'Cek kembali ${d.totalBarang} barang bawaanmu (${d.jumlahDikemas}/${d.totalBarang} sudah masuk tas).',
+          );
+      if (mounted) showSnack(context, 'Pengingat ditambahkan ke Notifikasi.');
+    } catch (e) {
+      if (mounted) showSnack(context, e.toString(), isError: true);
+    }
+  }
+
   Future<void> _deleteDaftar() async {
     final d = _daftar;
     final token = context.read<SessionController>().token;
@@ -175,11 +216,18 @@ class _DaftarDetailScreenState extends State<DaftarDetailScreen> {
             PopupMenuButton<String>(
               onSelected: (v) {
                 if (v == 'edit') _editDaftar();
+                if (v == 'archive') _toggleArchive();
+                if (v == 'remind') _addReminder();
                 if (v == 'delete') _deleteDaftar();
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'edit', child: Text('Ubah daftar')),
-                PopupMenuItem(value: 'delete', child: Text('Hapus daftar')),
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'edit', child: Text('Ubah daftar')),
+                PopupMenuItem(
+                  value: 'archive',
+                  child: Text(d.diarsipkan ? 'Kembalikan ke daftar aktif' : 'Arsipkan jadi template'),
+                ),
+                const PopupMenuItem(value: 'remind', child: Text('Buat pengingat')),
+                const PopupMenuItem(value: 'delete', child: Text('Hapus daftar')),
               ],
             ),
         ],

@@ -34,6 +34,7 @@ async function seed({ reset = false } = {}) {
 
   if (reset) {
     await pool.request().query(`
+      DELETE FROM dbo.notifikasi;
       DELETE FROM dbo.pembawa;
       DELETE FROM dbo.barang;
       DELETE FROM dbo.anggota;
@@ -278,6 +279,88 @@ async function seed({ reset = false } = {}) {
           VALUES (@id_barang, @nama, @token)
         `);
     }
+  }
+
+  // 5. Daftar 4 (Arsip / Template): Trip Pantai Gunungkidul
+  const pantaiRes = await pool
+    .request()
+    .input('judul', sql.NVarChar(100), 'Trip Pantai Gunungkidul')
+    .input('ket', sql.NVarChar(sql.MAX), 'Template bawaan main ke pantai 2 hari 1 malam')
+    .input('berangkat', sql.Date, addDays(-14))
+    .input('pulang', sql.Date, addDays(-13))
+    .input('kode', sql.NVarChar(12), 'g7k3m')
+    .query(`
+      INSERT INTO dbo.daftar (judul, keterangan, tanggal_berangkat, tanggal_pulang, kode_bagikan, link_aktif, diarsipkan)
+      OUTPUT INSERTED.id_daftar
+      VALUES (@judul, @ket, @berangkat, @pulang, @kode, 0, 1)
+    `);
+  const pantaiId = pantaiRes.recordset[0].id_daftar;
+  await pool
+    .request()
+    .input('id_daftar', sql.Int, pantaiId)
+    .input('id_user', sql.Int, afafaId)
+    .input('nama', sql.NVarChar(50), 'Angkasa')
+    .input('peran', sql.NVarChar(10), 'pemilik')
+    .input('token', sql.NVarChar(64), generateToken(24))
+    .query(`
+      INSERT INTO dbo.anggota (id_daftar, id_user, nama_tampil, peran, token_akses)
+      VALUES (@id_daftar, @id_user, @nama, @peran, @token)
+    `);
+
+  const pantaiItems = [
+    { nama: 'Sunblock SPF 50', jumlah: 1, kategori: 'Kesehatan' },
+    { nama: 'Baju renang & ganti', jumlah: 3, kategori: 'Pakaian' },
+    { nama: 'Handuk microfiber', jumlah: 1, kategori: 'Perlengkapan' },
+    { nama: 'Sandal jepit', jumlah: 1, kategori: 'Pakaian' },
+    { nama: 'Dry bag tahan air', jumlah: 1, kategori: 'Perlengkapan' },
+    { nama: 'Power bank', jumlah: 1, kategori: 'Elektronik' },
+  ];
+  for (const item of pantaiItems) {
+    await pool
+      .request()
+      .input('id_daftar', sql.Int, pantaiId)
+      .input('nama', sql.NVarChar(100), item.nama)
+      .input('jumlah', sql.Int, item.jumlah)
+      .input('kategori', sql.NVarChar(30), item.kategori)
+      .query(`
+        INSERT INTO dbo.barang (id_daftar, nama_barang, jumlah, kategori, sudah_dikemas)
+        VALUES (@id_daftar, @nama, @jumlah, @kategori, 1)
+      `);
+  }
+
+  // 6. Notifikasi awal untuk Angkasa
+  const initialNotifs = [
+    {
+      daftarId: diengId,
+      judul: 'Camping Dieng berangkat 2 hari lagi!',
+      pesan: 'Masih ada 3 barang yang belum masuk tas dan 3 barang belum ada pembawanya.',
+      tipe: 'pengingat',
+    },
+    {
+      daftarId: diengId,
+      judul: 'Rina & Dimas sudah memilih barang',
+      pesan: 'Tenda dome dibawa Rina, Kompor portable dibawa Dimas.',
+      tipe: 'grup',
+    },
+    {
+      daftarId: pantaiId,
+      judul: 'Template perjalanan siap dipakai',
+      pesan: 'Arsip "Trip Pantai Gunungkidul" berisi 6 barang siap dijadikan daftar baru.',
+      tipe: 'arsip',
+    },
+  ];
+  for (const n of initialNotifs) {
+    await pool
+      .request()
+      .input('id_user', sql.Int, afafaId)
+      .input('id_daftar', sql.Int, n.daftarId)
+      .input('judul', sql.NVarChar(120), n.judul)
+      .input('pesan', sql.NVarChar(300), n.pesan)
+      .input('tipe', sql.NVarChar(20), n.tipe)
+      .query(`
+        INSERT INTO dbo.notifikasi (id_user, id_daftar, judul, pesan, tipe)
+        VALUES (@id_user, @id_daftar, @judul, @pesan, @tipe)
+      `);
   }
 
   console.log('Seed data demo BarangKuDB berhasil! Akun: angkasa@email.com / barangku123');

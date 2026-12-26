@@ -173,7 +173,7 @@ async function hydrateDaftarByIds(pool, daftarIds) {
   const [daftarRes, anggotaRes, barangRes] = await Promise.all([
     pool.request().query(`
       SELECT id_daftar, judul, keterangan, tanggal_berangkat, tanggal_pulang,
-             kode_bagikan, link_aktif, tanggal_dibuat
+             kode_bagikan, link_aktif, diarsipkan, tanggal_dibuat
       FROM dbo.daftar
       WHERE id_daftar IN (${inClause})
     `),
@@ -218,6 +218,7 @@ async function hydrateDaftarByIds(pool, daftarIds) {
       tanggalPulang: formatDateOnly(row.tanggal_pulang),
       kodeBagikan: row.kode_bagikan,
       linkAktif: Boolean(row.link_aktif),
+      diarsipkan: Boolean(row.diarsipkan),
       dibuat: formatIso(row.tanggal_dibuat),
       anggota: anggotaByDaftar.get(row.id_daftar) || [],
       barang: barangByDaftar.get(row.id_daftar) || [],
@@ -225,6 +226,34 @@ async function hydrateDaftarByIds(pool, daftarIds) {
   }
 
   return idList.map((id) => mapById.get(id)).filter(Boolean);
+}
+
+function serializeNotifikasi(row) {
+  return {
+    id: row.id_notifikasi,
+    userId: row.id_user,
+    daftarId: row.id_daftar ?? null,
+    judul: row.judul,
+    pesan: row.pesan,
+    tipe: row.tipe || 'info',
+    sudahDibaca: Boolean(row.sudah_dibaca),
+    dibuat: formatIso(row.tanggal_dibuat),
+  };
+}
+
+async function createNotification(pool, { userId, daftarId = null, judul, pesan, tipe = 'info' }) {
+  if (!userId) return;
+  await pool
+    .request()
+    .input('id_user', sql.Int, userId)
+    .input('id_daftar', sql.Int, daftarId)
+    .input('judul', sql.NVarChar(120), judul)
+    .input('pesan', sql.NVarChar(300), pesan)
+    .input('tipe', sql.NVarChar(20), tipe)
+    .query(`
+      INSERT INTO dbo.notifikasi (id_user, id_daftar, judul, pesan, tipe)
+      VALUES (@id_user, @id_daftar, @judul, @pesan, @tipe)
+    `);
 }
 
 // ---------------- Health ----------------
@@ -467,15 +496,17 @@ app.put('/api/profile/password', requireUser, async (req, res, next) => {
 
 app.get('/api/daftar', requireUser, async (req, res, next) => {
   try {
+    const archivedOnly = req.query.archived === 'true' || req.query.archived === '1';
     const pool = await getPool();
     const idsRes = await pool
       .request()
       .input('id_user', sql.Int, req.user.id_user)
+      .input('diarsipkan', sql.Bit, archivedOnly ? 1 : 0)
       .query(`
         SELECT d.id_daftar
         FROM dbo.daftar d
         INNER JOIN dbo.anggota a ON a.id_daftar = d.id_daftar
-        WHERE a.id_user = @id_user
+        WHERE a.id_user = @id_user AND d.diarsipkan = @diarsipkan
         ORDER BY
           CASE WHEN d.tanggal_berangkat IS NULL THEN 1 ELSE 0 END,
           d.tanggal_berangkat ASC,
@@ -636,6 +667,231 @@ app.delete('/api/daftar/:id', requireUser, async (req, res, next) => {
     }
 
     await pool.request().input('id', sql.Int, daftarId).query('DELETE FROM dbo.daftar WHERE id_daftar = @id');
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Arsipkan / Kembalikan daftar perjalanan
+app.patch('/api/daftar/:id/arsip', requireUser, async (req, res, next) => {
+  try {
+    const daftarId = Number(req.params.id);
+    if (!Number.isInteger(daftarId)) return res.status(400).json({ error: 'ID daftar tidak valid.' });
+
+    const pool = await getPool();
+    const member = await getMemberForDaftar(pool, daftarId, { user: req.user, guestMember: null });
+    if (!member || member.peran !== 'pemilik') {
+      return res.status(403).json({ error: 'Hanya pemilik daftar yang dapat mengarsipkan daftar ini.' });
+    }
+
+    const curRes = await pool
+      .request()
+      .input('id', sql.Int, daftarId)
+      .query('SELECT judul, diarsipkan FROM dbo.daftar WHERE id_daftar = @id');
+    if (curRes.recordset.length === 0) {
+      return res.status(404).json({ error: 'Daftar tidak ditemukan.' });
+    }
+    const cur = curRes.recordset[0];
+    const nextVal = req.body.diarsipkan !== undefined ? Boolean(req.body.diarsipkan) : !Boolean(cur.diarsipkan);
+
+    await pool
+      .request()
+      .input('id', sql.Int, daftarId)
+      .input('val', sql.Bit, nextVal ? 1 : 0)
+      .query('UPDATE dbo.daftar SET diarsipkan = @val WHERE id_daftar = @id');
+
+    if (nextVal) {
+      await createNotification(pool, {
+        userId: req.user.id_user,
+        daftarId,
+        judul: 'Tersimpan di Arsip & Template',
+        pesan: `"${cur.judul}" disimpan ke arsip dan bisa dipakai lagi kapan saja sebagai template.`,
+        tipe: 'arsip',
+      });
+    }
+
+    const [updated] = await hydrateDaftarByIds(pool, [daftarId]);
+    res.json({ daftar: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Gunakan daftar arsip/template untuk membuat perjalanan baru (clone barang)
+app.post('/api/daftar/:id/pakai-template', requireUser, async (req, res, next) => {
+  try {
+    const sourceId = Number(req.params.id);
+    if (!Number.isInteger(sourceId)) return res.status(400).json({ error: 'ID template tidak valid.' });
+
+    const pool = await getPool();
+    const member = await getMemberForDaftar(pool, sourceId, { user: req.user, guestMember: null });
+    if (!member) {
+      return res.status(403).json({ error: 'Kamu tidak memiliki akses ke template ini.' });
+    }
+
+    const [source] = await hydrateDaftarByIds(pool, [sourceId]);
+    if (!source) return res.status(404).json({ error: 'Template tidak ditemukan.' });
+
+    const judul = String(req.body.judul || source.judul).trim();
+    if (!judul) return res.status(400).json({ error: 'Nama daftar baru wajib diisi.' });
+    const keterangan = req.body.keterangan !== undefined
+      ? (req.body.keterangan ? String(req.body.keterangan).trim() : null)
+      : source.keterangan;
+    const tanggalBerangkat = req.body.tanggalBerangkat || null;
+    const tanggalPulang = req.body.tanggalPulang || null;
+
+    let kode = generateShareCode(5);
+    for (let i = 0; i < 5; i++) {
+      const exists = await pool
+        .request()
+        .input('kode', sql.NVarChar(12), kode)
+        .query('SELECT id_daftar FROM dbo.daftar WHERE kode_bagikan = @kode');
+      if (exists.recordset.length === 0) break;
+      kode = generateShareCode(6);
+    }
+
+    const createdRes = await pool
+      .request()
+      .input('judul', sql.NVarChar(100), judul)
+      .input('ket', sql.NVarChar(sql.MAX), keterangan)
+      .input('berangkat', sql.Date, tanggalBerangkat)
+      .input('pulang', sql.Date, tanggalPulang)
+      .input('kode', sql.NVarChar(12), kode)
+      .query(`
+        INSERT INTO dbo.daftar (judul, keterangan, tanggal_berangkat, tanggal_pulang, kode_bagikan, link_aktif, diarsipkan)
+        OUTPUT INSERTED.id_daftar
+        VALUES (@judul, @ket, @berangkat, @pulang, @kode, 1, 0)
+      `);
+    const newDaftarId = createdRes.recordset[0].id_daftar;
+
+    await pool
+      .request()
+      .input('id_daftar', sql.Int, newDaftarId)
+      .input('id_user', sql.Int, req.user.id_user)
+      .input('nama', sql.NVarChar(50), req.user.nama_panggilan)
+      .input('token', sql.NVarChar(64), generateToken(24))
+      .query(`
+        INSERT INTO dbo.anggota (id_daftar, id_user, nama_tampil, peran, token_akses)
+        VALUES (@id_daftar, @id_user, @nama, N'pemilik', @token)
+      `);
+
+    for (const item of source.barang) {
+      await pool
+        .request()
+        .input('id_daftar', sql.Int, newDaftarId)
+        .input('nama', sql.NVarChar(100), item.nama)
+        .input('jumlah', sql.Int, item.jumlah)
+        .input('kategori', sql.NVarChar(30), item.kategori)
+        .input('ket', sql.NVarChar(sql.MAX), item.keterangan)
+        .input('foto', sql.NVarChar(255), item.foto)
+        .query(`
+          INSERT INTO dbo.barang (id_daftar, nama_barang, jumlah, kategori, keterangan, foto_barang, sudah_dikemas)
+          VALUES (@id_daftar, @nama, @jumlah, @kategori, @ket, @foto, 0)
+        `);
+    }
+
+    await createNotification(pool, {
+      userId: req.user.id_user,
+      daftarId: newDaftarId,
+      judul: 'Daftar dibuat dari template',
+      pesan: `"${judul}" siap dipakai dengan ${source.barang.length} barang dari template "${source.judul}".`,
+      tipe: 'arsip',
+    });
+
+    const [created] = await hydrateDaftarByIds(pool, [newDaftarId]);
+    res.status(201).json({ daftar: created });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------- Notifikasi ----------------
+
+app.get('/api/notifikasi', requireUser, async (req, res, next) => {
+  try {
+    const pool = await getPool();
+    const listRes = await pool
+      .request()
+      .input('id_user', sql.Int, req.user.id_user)
+      .query(`
+        SELECT TOP 50 id_notifikasi, id_user, id_daftar, judul, pesan, tipe, sudah_dibaca, tanggal_dibuat
+        FROM dbo.notifikasi
+        WHERE id_user = @id_user
+        ORDER BY tanggal_dibuat DESC, id_notifikasi DESC
+      `);
+
+    const items = listRes.recordset.map(serializeNotifikasi);
+    const unreadCount = items.filter((n) => !n.sudahDibaca).length;
+    res.json({ notifikasi: items, unreadCount });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/notifikasi/pengingat', requireUser, async (req, res, next) => {
+  try {
+    const daftarId = req.body.daftarId ? Number(req.body.daftarId) : null;
+    const judul = String(req.body.judul || 'Pengingat perjalanan').trim();
+    const pesan = String(
+      req.body.pesan || 'Jangan lupa cek ulang semua barang bawaanmu sebelum berangkat atau pulang.'
+    ).trim();
+
+    const pool = await getPool();
+    await createNotification(pool, {
+      userId: req.user.id_user,
+      daftarId: Number.isInteger(daftarId) ? daftarId : null,
+      judul,
+      pesan,
+      tipe: 'pengingat',
+    });
+    res.status(201).json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.patch('/api/notifikasi/baca-semua', requireUser, async (req, res, next) => {
+  try {
+    const pool = await getPool();
+    await pool
+      .request()
+      .input('id_user', sql.Int, req.user.id_user)
+      .query('UPDATE dbo.notifikasi SET sudah_dibaca = 1 WHERE id_user = @id_user AND sudah_dibaca = 0');
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.patch('/api/notifikasi/:id/baca', requireUser, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'ID notifikasi tidak valid.' });
+
+    const pool = await getPool();
+    await pool
+      .request()
+      .input('id', sql.Int, id)
+      .input('id_user', sql.Int, req.user.id_user)
+      .query('UPDATE dbo.notifikasi SET sudah_dibaca = 1 WHERE id_notifikasi = @id AND id_user = @id_user');
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.delete('/api/notifikasi/:id', requireUser, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'ID notifikasi tidak valid.' });
+
+    const pool = await getPool();
+    await pool
+      .request()
+      .input('id', sql.Int, id)
+      .input('id_user', sql.Int, req.user.id_user)
+      .query('DELETE FROM dbo.notifikasi WHERE id_notifikasi = @id AND id_user = @id_user');
     res.json({ ok: true });
   } catch (err) {
     next(err);
@@ -814,6 +1070,28 @@ app.patch('/api/barang/:id/bawa', async (req, res, next) => {
           INSERT INTO dbo.pembawa (id_barang, nama_pembawa, token_pembawa)
           VALUES (@id_barang, @nama, @token)
         `);
+      // Kirim notifikasi ke pemilik daftar jika bukan pemilik sendiri yang memilih
+      const ownerRes = await pool
+        .request()
+        .input('id_daftar', sql.Int, row.id_daftar)
+        .input('id_barang', sql.Int, barangId)
+        .query(`
+          SELECT a.id_user, d.judul, b.nama_barang
+          FROM dbo.anggota a
+          INNER JOIN dbo.daftar d ON d.id_daftar = a.id_daftar
+          INNER JOIN dbo.barang b ON b.id_barang = @id_barang
+          WHERE a.id_daftar = @id_daftar AND a.peran = N'pemilik' AND a.id_user IS NOT NULL
+        `);
+      const owner = ownerRes.recordset[0];
+      if (owner && owner.id_user !== member.id_user) {
+        await createNotification(pool, {
+          userId: owner.id_user,
+          daftarId: row.id_daftar,
+          judul: `${member.nama_tampil} mengambil barang`,
+          pesan: `${member.nama_tampil} menandai "${owner.nama_barang}" di ${owner.judul}.`,
+          tipe: 'grup',
+        });
+      }
     } else if (row.token_pembawa === member.token_akses) {
       await pool
         .request()
@@ -1027,6 +1305,16 @@ app.post('/api/invite/:kode/join', async (req, res, next) => {
       `);
 
     const [daftar] = await hydrateDaftarByIds(pool, [daftarId]);
+    const pemilik = daftar.anggota.find((a) => a.peran === 'pemilik');
+    if (pemilik && pemilik.userId) {
+      await createNotification(pool, {
+        userId: pemilik.userId,
+        daftarId,
+        judul: `${nama} bergabung ke daftar`,
+        pesan: `${nama} baru saja masuk ke "${daftar.judul}" sebagai tamu.`,
+        tipe: 'grup',
+      });
+    }
     res.status(201).json({
       tokenAkses,
       anggota: serializeAnggota(inserted.recordset[0]),

@@ -20,6 +20,9 @@ class SessionController extends ChangeNotifier {
   AppUser? currentUser;
   ProfileStats stats = const ProfileStats(daftarKamu: 0, diajakTeman: 0, kamuBawa: 0);
   List<DaftarBawaan> daftarList = [];
+  List<DaftarBawaan> archivedList = [];
+  List<AppNotification> notifications = [];
+  int unreadNotifCount = 0;
   Map<int, String> guestTokens = {};
 
   bool get isLoggedIn => token != null && currentUser != null;
@@ -88,6 +91,9 @@ class SessionController extends ChangeNotifier {
     token = null;
     currentUser = null;
     daftarList = [];
+    archivedList = [];
+    notifications = [];
+    unreadNotifCount = 0;
     stats = const ProfileStats(daftarKamu: 0, diajakTeman: 0, kamuBawa: 0);
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_keyToken);
@@ -98,11 +104,29 @@ class SessionController extends ChangeNotifier {
     if (token == null) return;
     final profileFuture = api.getProfile(token!);
     final listFuture = api.getDaftarList(token!);
+    final notifFuture = api.getNotifications(token!);
     final profile = await profileFuture;
     final lists = await listFuture;
+    final notif = await notifFuture;
     currentUser = profile.user;
     stats = profile.stats;
     daftarList = lists;
+    notifications = notif.items;
+    unreadNotifCount = notif.unreadCount;
+    notifyListeners();
+  }
+
+  Future<void> refreshArchive() async {
+    if (token == null) return;
+    archivedList = await api.getDaftarList(token!, archived: true);
+    notifyListeners();
+  }
+
+  Future<void> refreshNotifications() async {
+    if (token == null) return;
+    final notif = await api.getNotifications(token!);
+    notifications = notif.items;
+    unreadNotifCount = notif.unreadCount;
     notifyListeners();
   }
 

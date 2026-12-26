@@ -161,6 +161,7 @@ class DaftarBawaan {
     required this.judul,
     required this.kodeBagikan,
     required this.linkAktif,
+    this.diarsipkan = false,
     required this.dibuat,
     required this.anggota,
     required this.barang,
@@ -176,6 +177,7 @@ class DaftarBawaan {
   final DateTime? tanggalPulang;
   final String kodeBagikan;
   final bool linkAktif;
+  final bool diarsipkan;
   final DateTime dibuat;
   final List<Anggota> anggota;
   final List<Barang> barang;
@@ -234,6 +236,7 @@ class DaftarBawaan {
             : DateTime.parse(json['tanggalPulang'] as String),
         kodeBagikan: json['kodeBagikan'] as String,
         linkAktif: json['linkAktif'] as bool? ?? true,
+        diarsipkan: json['diarsipkan'] as bool? ?? false,
         dibuat: DateTime.parse(json['dibuat'] as String),
         anggota: (json['anggota'] as List<dynamic>? ?? [])
             .map((e) => Anggota.fromJson(e as Map<String, dynamic>))
@@ -241,6 +244,36 @@ class DaftarBawaan {
         barang: (json['barang'] as List<dynamic>? ?? [])
             .map((e) => Barang.fromJson(e as Map<String, dynamic>))
             .toList(),
+      );
+}
+
+class AppNotification {
+  const AppNotification({
+    required this.id,
+    required this.judul,
+    required this.pesan,
+    required this.tipe,
+    required this.sudahDibaca,
+    required this.dibuat,
+    this.daftarId,
+  });
+
+  final int id;
+  final int? daftarId;
+  final String judul;
+  final String pesan;
+  final String tipe;
+  final bool sudahDibaca;
+  final DateTime dibuat;
+
+  factory AppNotification.fromJson(Map<String, dynamic> json) => AppNotification(
+        id: (json['id'] as num).toInt(),
+        daftarId: (json['daftarId'] as num?)?.toInt(),
+        judul: json['judul'] as String,
+        pesan: json['pesan'] as String,
+        tipe: json['tipe'] as String? ?? 'info',
+        sudahDibaca: json['sudahDibaca'] as bool? ?? false,
+        dibuat: DateTime.parse(json['dibuat'] as String),
       );
 }
 

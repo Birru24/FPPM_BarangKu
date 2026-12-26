@@ -9,9 +9,11 @@ import '../../services/session_controller.dart';
 import '../sheets/share_sheet.dart';
 import '../widgets/bako_mascot.dart';
 import '../widgets/common_widgets.dart';
+import 'archive_template_screen.dart';
 import 'daftar_detail_screen.dart';
 import 'daftar_form_screen.dart';
 import 'invite_join_screen.dart';
+import 'notification_screen.dart';
 import 'packing_screen.dart';
 import 'profile_screen.dart';
 
@@ -138,6 +140,46 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ),
                   ),
+                  // Tombol lonceng notifikasi (sesuai Figma Beranda Terisi)
+                  InkWell(
+                    onTap: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const NotificationScreen()),
+                      );
+                      if (mounted) _refresh();
+                    },
+                    borderRadius: BorderRadius.circular(99),
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.blueLight),
+                      ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          const Icon(LucideIcons.bell, size: 19, color: AppColors.navy),
+                          if (session.unreadNotifCount > 0)
+                            Positioned(
+                              top: 8,
+                              right: 9,
+                              child: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.navy,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   InkWell(
                     onTap: () async {
                       await Navigator.push(
@@ -168,6 +210,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   onOpenDetail: _openDetail,
                   onOpenPacking: _openPacking,
                   onCreate: _openCreateDaftar,
+                  onOpenTemplates: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const ArchiveTemplateScreen()),
+                    );
+                    if (mounted) _refresh();
+                  },
                   onSharePrimary: (d) async {
                     final me = d.anggotaUntukUser(user.id);
                     await showShareSheet(
@@ -267,6 +316,7 @@ class _FilledHomeContent extends StatelessWidget {
     required this.onOpenDetail,
     required this.onOpenPacking,
     required this.onCreate,
+    required this.onOpenTemplates,
     required this.onSharePrimary,
   });
 
@@ -275,6 +325,7 @@ class _FilledHomeContent extends StatelessWidget {
   final void Function(int id) onOpenDetail;
   final void Function(DaftarBawaan d) onOpenPacking;
   final VoidCallback onCreate;
+  final VoidCallback onOpenTemplates;
   final void Function(DaftarBawaan d) onSharePrimary;
 
   @override
@@ -436,12 +487,37 @@ class _FilledHomeContent extends StatelessWidget {
             Expanded(
               child: _ShortcutCard(
                 color: AppColors.blueLight,
-                icon: LucideIcons.userPlus,
-                label: 'Ajak teman',
-                onTap: () => onSharePrimary(primary),
+                icon: LucideIcons.layers,
+                label: 'Template',
+                onTap: onOpenTemplates,
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 12),
+        // Kartu Tips Bako mint (sesuai Figma Beranda Terisi)
+        InkWell(
+          onTap: onOpenTemplates,
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.mint,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Row(
+              children: [
+                BakoMascot(size: 48, mood: BakoMood.smile),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Tips Bako: simpan daftar jadi template, besok tinggal pakai lagi.',
+                    style: AppText.body,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
         if (others.isNotEmpty) ...[
           const SizedBox(height: 22),

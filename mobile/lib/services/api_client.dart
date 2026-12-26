@@ -136,8 +136,9 @@ class ApiClient {
 
   // ---------------- Daftar ----------------
 
-  Future<List<DaftarBawaan>> getDaftarList(String token) async {
-    final data = await _send(() => _client.get(_uri('/api/daftar'), headers: _headers(token)));
+  Future<List<DaftarBawaan>> getDaftarList(String token, {bool archived = false}) async {
+    final path = archived ? '/api/daftar?archived=true' : '/api/daftar';
+    final data = await _send(() => _client.get(_uri(path), headers: _headers(token)));
     return (data['daftar'] as List<dynamic>)
         .map((e) => DaftarBawaan.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -215,6 +216,86 @@ class ApiClient {
           headers: _headers(token),
         ));
     return DaftarBawaan.fromJson(data['daftar'] as Map<String, dynamic>);
+  }
+
+  Future<DaftarBawaan> setArsipDaftar(String token, int daftarId, {required bool diarsipkan}) async {
+    final data = await _send(() => _client.patch(
+          _uri('/api/daftar/$daftarId/arsip'),
+          headers: _headers(token),
+          body: jsonEncode({'diarsipkan': diarsipkan}),
+        ));
+    return DaftarBawaan.fromJson(data['daftar'] as Map<String, dynamic>);
+  }
+
+  Future<DaftarBawaan> pakaiTemplate(
+    String token,
+    int templateId, {
+    required String judul,
+    String? keterangan,
+    DateTime? tanggalBerangkat,
+    DateTime? tanggalPulang,
+  }) async {
+    final data = await _send(() => _client.post(
+          _uri('/api/daftar/$templateId/pakai-template'),
+          headers: _headers(token),
+          body: jsonEncode({
+            'judul': judul,
+            'keterangan': keterangan,
+            'tanggalBerangkat': tanggalBerangkat == null ? null : AppFormatters.toApiDate(tanggalBerangkat),
+            'tanggalPulang': tanggalPulang == null ? null : AppFormatters.toApiDate(tanggalPulang),
+          }),
+        ));
+    return DaftarBawaan.fromJson(data['daftar'] as Map<String, dynamic>);
+  }
+
+  // ---------------- Notifikasi ----------------
+
+  Future<({List<AppNotification> items, int unreadCount})> getNotifications(String token) async {
+    final data = await _send(() => _client.get(_uri('/api/notifikasi'), headers: _headers(token)));
+    return (
+      items: (data['notifikasi'] as List<dynamic>? ?? [])
+          .map((e) => AppNotification.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      unreadCount: (data['unreadCount'] as num? ?? 0).toInt(),
+    );
+  }
+
+  Future<void> createReminder(
+    String token, {
+    int? daftarId,
+    required String judul,
+    required String pesan,
+  }) async {
+    await _send(() => _client.post(
+          _uri('/api/notifikasi/pengingat'),
+          headers: _headers(token),
+          body: jsonEncode({
+            'daftarId': daftarId,
+            'judul': judul,
+            'pesan': pesan,
+          }),
+        ));
+  }
+
+  Future<void> markNotificationRead(String token, int notifId) async {
+    await _send(() => _client.patch(
+          _uri('/api/notifikasi/$notifId/baca'),
+          headers: _headers(token),
+        ));
+  }
+
+  Future<void> markAllNotificationsRead(String token) async {
+    await _send(() => _client.patch(
+          _uri('/api/notifikasi/baca-semua'),
+          headers: _headers(token),
+        ));
+  }
+
+  Future<void> deleteNotification(String token, int notifId) async {
+    await _send(() => _client.delete(
+          _uri('/api/notifikasi/$notifId'),
+          headers: _headers(token),
+        ));
   }
 
   // ---------------- Barang & Foto ----------------

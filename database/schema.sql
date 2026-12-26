@@ -42,8 +42,17 @@ BEGIN
         tanggal_pulang    DATE          NULL,
         kode_bagikan      NVARCHAR(12)  NOT NULL CONSTRAINT UQ_daftar_kode UNIQUE,
         link_aktif        BIT           NOT NULL CONSTRAINT DF_daftar_aktif DEFAULT 1,
+        diarsipkan        BIT           NOT NULL CONSTRAINT DF_daftar_arsip DEFAULT 0,
         tanggal_dibuat    DATETIME2     NOT NULL CONSTRAINT DF_daftar_dibuat DEFAULT SYSDATETIME()
     );
+END
+GO
+
+-- Tambah kolom diarsipkan jika tabel daftar sudah ada sebelumnya
+IF COL_LENGTH(N'dbo.daftar', N'diarsipkan') IS NULL
+BEGIN
+    ALTER TABLE dbo.daftar
+    ADD diarsipkan BIT NOT NULL CONSTRAINT DF_daftar_arsip DEFAULT 0;
 END
 GO
 
@@ -114,6 +123,30 @@ GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_barang_id_daftar' AND object_id = OBJECT_ID(N'dbo.barang'))
     CREATE INDEX IX_barang_id_daftar ON dbo.barang(id_daftar);
+GO
+
+-- 6. Tabel notifikasi
+IF OBJECT_ID(N'dbo.notifikasi', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.notifikasi (
+        id_notifikasi   INT IDENTITY(1,1) PRIMARY KEY,
+        id_user         INT           NOT NULL,
+        id_daftar       INT           NULL,
+        judul           NVARCHAR(120) NOT NULL,
+        pesan           NVARCHAR(300) NOT NULL,
+        tipe            NVARCHAR(20)  NOT NULL CONSTRAINT DF_notif_tipe DEFAULT N'info',
+        sudah_dibaca    BIT           NOT NULL CONSTRAINT DF_notif_dibaca DEFAULT 0,
+        tanggal_dibuat  DATETIME2     NOT NULL CONSTRAINT DF_notif_dibuat DEFAULT SYSDATETIME(),
+        CONSTRAINT FK_notifikasi_users FOREIGN KEY (id_user)
+            REFERENCES dbo.users(id_user) ON DELETE CASCADE,
+        CONSTRAINT FK_notifikasi_daftar FOREIGN KEY (id_daftar)
+            REFERENCES dbo.daftar(id_daftar) ON DELETE SET NULL
+    );
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_notifikasi_id_user' AND object_id = OBJECT_ID(N'dbo.notifikasi'))
+    CREATE INDEX IX_notifikasi_id_user ON dbo.notifikasi(id_user, sudah_dibaca);
 GO
 
 PRINT N'BarangKuDB schema ready.';
