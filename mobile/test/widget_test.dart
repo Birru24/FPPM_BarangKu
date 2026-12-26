@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 void main() {
-  testWidgets('LoginScreen renders welcome card, fields, and demo fill button',
+  testWidgets('LoginScreen renders welcome card and pre-filled demo credentials',
       (WidgetTester tester) async {
     final session = SessionController();
 
@@ -23,10 +23,6 @@ void main() {
     expect(find.text('Halo lagi!'), findsOneWidget);
     expect(find.text('Masuk ke BarangKu'), findsOneWidget);
     expect(find.text('Masuk'), findsOneWidget);
-    expect(find.text('Isi demo'), findsOneWidget);
-
-    await tester.tap(find.text('Isi demo'));
-    await tester.pump();
 
     final texts = tester
         .widgetList<EditableText>(find.byType(EditableText))

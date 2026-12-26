@@ -258,7 +258,7 @@ class ItemThumb extends StatelessWidget {
   }
 }
 
-class PrimaryButton extends StatelessWidget {
+class PrimaryButton extends StatefulWidget {
   const PrimaryButton({
     super.key,
     required this.label,
@@ -267,6 +267,7 @@ class PrimaryButton extends StatelessWidget {
     this.backgroundColor = AppColors.navy,
     this.foregroundColor = Colors.white,
     this.icon,
+    this.height = 54,
   });
 
   final String label;
@@ -275,44 +276,72 @@ class PrimaryButton extends StatelessWidget {
   final Color backgroundColor;
   final Color foregroundColor;
   final IconData? icon;
+  final double height;
+
+  @override
+  State<PrimaryButton> createState() => _PrimaryButtonState();
+}
+
+class _PrimaryButtonState extends State<PrimaryButton> {
+  bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 54,
-      child: ElevatedButton(
-        onPressed: loading ? null : onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: backgroundColor,
-          foregroundColor: foregroundColor,
-          disabledBackgroundColor: backgroundColor.withValues(alpha: 0.5),
-          shape: const StadiumBorder(),
-          elevation: 0,
-        ),
-        child: loading
-            ? SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  color: foregroundColor,
-                ),
-              )
-            : Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (icon != null) ...[
-                    Icon(icon, size: 19, color: foregroundColor),
-                    const SizedBox(width: 8),
-                  ],
-                  Text(
-                    label,
-                    style: AppText.button.copyWith(color: foregroundColor),
+    final enabled = !widget.loading && widget.onPressed != null;
+
+    return Listener(
+      onPointerDown: enabled ? (_) => setState(() => _pressed = true) : null,
+      onPointerUp: (_) {
+        if (_pressed) setState(() => _pressed = false);
+      },
+      onPointerCancel: (_) {
+        if (_pressed) setState(() => _pressed = false);
+      },
+      child: AnimatedScale(
+        scale: _pressed ? 0.97 : 1.0,
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOutCubic,
+        child: SizedBox(
+          width: double.infinity,
+          height: widget.height,
+          child: ElevatedButton(
+            onPressed: widget.loading ? null : widget.onPressed,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: widget.backgroundColor,
+              foregroundColor: widget.foregroundColor,
+              disabledBackgroundColor: widget.backgroundColor.withValues(alpha: 0.55),
+              disabledForegroundColor: widget.foregroundColor.withValues(alpha: 0.8),
+              shape: const StadiumBorder(),
+              elevation: 0,
+            ),
+            child: widget.loading
+                ? SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: widget.foregroundColor,
+                    ),
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (widget.icon != null) ...[
+                        Icon(widget.icon, size: 18, color: widget.foregroundColor),
+                        const SizedBox(width: 8),
+                      ],
+                      Flexible(
+                        child: Text(
+                          widget.label,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.button.copyWith(color: widget.foregroundColor),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+          ),
+        ),
       ),
     );
   }

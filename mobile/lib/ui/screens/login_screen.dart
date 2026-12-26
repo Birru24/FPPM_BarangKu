@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/app_config.dart';
 import '../../core/app_theme.dart';
 import '../../services/session_controller.dart';
 import '../widgets/bako_mascot.dart';
@@ -22,8 +21,8 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _emailCtrl = TextEditingController();
-  final _passCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController(text: 'angkasa@email.com');
+  final _passCtrl = TextEditingController(text: 'barangku123');
   bool _obscure = true;
 
   @override
@@ -31,11 +30,6 @@ class _LoginScreenState extends State<LoginScreen> {
     _emailCtrl.dispose();
     _passCtrl.dispose();
     super.dispose();
-  }
-
-  void _fillDemo() {
-    _emailCtrl.text = 'angkasa@email.com';
-    _passCtrl.text = 'barangku123';
   }
 
   Future<void> _submit() async {
@@ -47,48 +41,6 @@ class _LoginScreenState extends State<LoginScreen> {
       widget.onLoggedIn?.call();
     } catch (e) {
       if (mounted) showSnack(context, e.toString(), isError: true);
-    }
-  }
-
-  Future<void> _openServerDialog() async {
-    final ctrl = TextEditingController(text: AppConfig.normalizedBase);
-    final saved = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Alamat Server API'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Otomatis mencoba 127.0.0.1 (USB), IP Wi-Fi laptop, dan 10.0.2.2 (Emulator). '
-              'Isi manual jika laptop pindah Wi-Fi:',
-              style: AppText.caption,
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: ctrl,
-              decoration: const InputDecoration(hintText: 'http://192.168.1.28:3000'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, ''),
-            child: const Text('Reset otomatis'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
-    );
-    if (saved != null && mounted) {
-      await AppConfig.saveCustomUrl(saved.isEmpty ? null : saved);
-      if (mounted) {
-        showSnack(context, 'Server aktif: ${AppConfig.normalizedBase}');
-      }
     }
   }
 
@@ -167,22 +119,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text('Masuk ke BarangKu', style: AppText.headline),
-                    ),
-                    IconButton(
-                      tooltip: 'Atur server API',
-                      onPressed: _openServerDialog,
-                      icon: const Icon(LucideIcons.server, size: 19, color: AppColors.muted),
-                    ),
-                    TextButton(
-                      onPressed: _fillDemo,
-                      child: const Text('Isi demo'),
-                    ),
-                  ],
-                ),
+                const Text('Masuk ke BarangKu', style: AppText.headline),
                 const SizedBox(height: 14),
                 const Text('Email', style: AppText.label),
                 const SizedBox(height: 6),

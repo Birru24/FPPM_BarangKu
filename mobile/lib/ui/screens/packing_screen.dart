@@ -8,6 +8,7 @@ import '../../core/app_theme.dart';
 import '../../data/models.dart';
 import '../../services/session_controller.dart';
 import '../sheets/item_sheet.dart';
+import '../widgets/bako_mascot.dart';
 import '../widgets/common_widgets.dart';
 import 'success_screen.dart';
 
@@ -254,6 +255,15 @@ class _PackingScreenState extends State<PackingScreen> {
                                   ],
                                 ),
                               ),
+                              const SizedBox(width: 8),
+                              BakoMascot(
+                                size: 54,
+                                mood: allDone
+                                    ? BakoMood.happy
+                                    : _isPulang
+                                        ? BakoMood.surprised
+                                        : BakoMood.smile,
+                              ),
                             ],
                           ),
                         ),
@@ -309,11 +319,19 @@ class _PackingScreenState extends State<PackingScreen> {
                               color: AppColors.mint,
                               borderRadius: BorderRadius.circular(16),
                             ),
-                            child: Text(
-                              _isPulang
-                                  ? 'Semua barang bawaan & belanjaan sudah aman masuk tas pulang!'
-                                  : 'Tidak ada barang tersisa. Semua sudah aman di tas!',
-                              style: AppText.body,
+                            child: Row(
+                              children: [
+                                const BakoMascot(size: 46, mood: BakoMood.happy),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    _isPulang
+                                        ? 'Semua barang bawaan & belanjaan sudah aman masuk tas pulang!'
+                                        : 'Tidak ada barang tersisa. Semua sudah aman di tas!',
+                                    style: AppText.body,
+                                  ),
+                                ),
+                              ],
                             ),
                           )
                         else

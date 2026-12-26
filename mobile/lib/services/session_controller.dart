@@ -102,20 +102,13 @@ class SessionController extends ChangeNotifier {
 
   Future<void> refreshHome() async {
     if (token == null) return;
-    final profileFuture = api.getProfile(token!);
-    final listFuture = api.getDaftarList(token!);
-    final archiveFuture = api.getDaftarList(token!, archived: true);
-    final notifFuture = api.getNotifications(token!);
-    final profile = await profileFuture;
-    final lists = await listFuture;
-    final archived = await archiveFuture;
-    final notif = await notifFuture;
-    currentUser = profile.user;
-    stats = profile.stats;
-    daftarList = lists;
-    archivedList = archived;
-    notifications = notif.items;
-    unreadNotifCount = notif.unreadCount;
+    final bundle = await api.getHomeBundle(token!);
+    currentUser = bundle.user;
+    stats = bundle.stats;
+    daftarList = bundle.daftar;
+    archivedList = bundle.archived;
+    notifications = bundle.notifications;
+    unreadNotifCount = bundle.unreadCount;
     notifyListeners();
   }
 

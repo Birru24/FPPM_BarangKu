@@ -13,6 +13,10 @@ BEGIN
 END
 GO
 
+-- Matikan AUTO_CLOSE (default SQLEXPRESS = ON) agar database tidak macet / RECOVERY_PENDING
+ALTER DATABASE BarangKuDB SET AUTO_CLOSE OFF;
+GO
+
 USE BarangKuDB;
 GO
 

@@ -87,7 +87,7 @@ class ApiClient {
       }
       throw ApiException(
         'Tidak dapat terhubung ke server (${AppConfig.normalizedBase}). '
-        'Pastikan "node src\\server.js" berjalan, atau atur IP server lewat ikon Server di layar Masuk.',
+        'Pastikan "node src\\server.js" sedang berjalan.',
       );
     }
   }
@@ -162,6 +162,33 @@ class ApiClient {
           headers: _headers(token),
           body: jsonEncode({'oldPassword': oldPassword, 'newPassword': newPassword}),
         ));
+  }
+
+  // ---------------- Home Bundle ----------------
+
+  Future<({
+    AppUser user,
+    ProfileStats stats,
+    List<DaftarBawaan> daftar,
+    List<DaftarBawaan> archived,
+    List<AppNotification> notifications,
+    int unreadCount,
+  })> getHomeBundle(String token) async {
+    final data = await _send(() => _client.get(_uri('/api/home'), headers: _headers(token)));
+    return (
+      user: AppUser.fromJson(data['user'] as Map<String, dynamic>),
+      stats: ProfileStats.fromJson(data['stats'] as Map<String, dynamic>),
+      daftar: (data['daftar'] as List<dynamic>? ?? [])
+          .map((e) => DaftarBawaan.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      archived: (data['archived'] as List<dynamic>? ?? [])
+          .map((e) => DaftarBawaan.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      notifications: (data['notifikasi'] as List<dynamic>? ?? [])
+          .map((e) => AppNotification.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      unreadCount: (data['unreadCount'] as num? ?? 0).toInt(),
+    );
   }
 
   // ---------------- Daftar ----------------

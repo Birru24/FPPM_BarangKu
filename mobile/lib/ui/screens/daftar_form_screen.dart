@@ -149,7 +149,7 @@ class _DaftarFormScreenState extends State<DaftarFormScreen> {
                                 ),
                               ),
                               const SizedBox(width: 10),
-                              const BakoMascot(size: 74, mood: BakoMood.happy),
+                              const BakoMascot(size: 88, mood: BakoMood.happy),
                             ],
                           ),
                         ),

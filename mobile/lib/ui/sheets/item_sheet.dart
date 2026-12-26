@@ -9,6 +9,7 @@ import '../../core/app_config.dart';
 import '../../core/app_theme.dart';
 import '../../data/models.dart';
 import '../../services/session_controller.dart';
+import '../widgets/bako_mascot.dart';
 import '../widgets/common_widgets.dart';
 
 /// Layar 7: Sheet Tambah / Ubah barang (memakai kamera / galeri).
@@ -242,16 +243,11 @@ class _ItemSheetBodyState extends State<_ItemSheetBody> {
               const SizedBox(height: 14),
               Row(
                 children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppColors.bluePale,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(LucideIcons.packagePlus, color: AppColors.navy, size: 20),
+                  BakoMascot(
+                    size: 46,
+                    mood: widget.dariModePulang ? BakoMood.surprised : BakoMood.smile,
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

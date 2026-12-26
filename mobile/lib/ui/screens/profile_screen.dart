@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/app_config.dart';
 import '../../core/app_theme.dart';
 import '../../services/session_controller.dart';
+import '../widgets/bako_mascot.dart';
 import '../widgets/common_widgets.dart';
 
 /// Layar 13: Profil (sesuai Gambar 16 & Figma 15 Profil).
@@ -230,7 +231,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.mint,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Row(
+              children: [
+                BakoMascot(size: 52, mood: BakoMood.happy),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Bako selalu siap bantu pastikan barang bawaanmu aman berangkat & pulang!',
+                    style: AppText.body,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
           OutlinedButton.icon(
             onPressed: _logout,
             style: OutlinedButton.styleFrom(

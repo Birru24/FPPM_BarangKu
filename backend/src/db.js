@@ -14,9 +14,11 @@ function buildConfig() {
     return {
       connectionString: `Driver={${driver}};Server=${server};Database=${database};Trusted_Connection=yes;TrustServerCertificate=yes;`,
       driver: 'msnodesqlv8',
+      connectionTimeout: 15000,
+      requestTimeout: 30000,
       pool: {
-        max: 10,
-        min: 0,
+        max: 20,
+        min: 1,
         idleTimeoutMillis: 30000,
       },
     };
@@ -28,13 +30,15 @@ function buildConfig() {
     database,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
+    connectionTimeout: 15000,
+    requestTimeout: 30000,
     options: {
       encrypt: false,
       trustServerCertificate: true,
     },
     pool: {
-      max: 10,
-      min: 0,
+      max: 20,
+      min: 1,
       idleTimeoutMillis: 30000,
     },
   };
@@ -43,12 +47,15 @@ function buildConfig() {
 async function getPool() {
   if (!poolPromise) {
     const config = buildConfig();
-    poolPromise = new sql.ConnectionPool(config)
-      .connect()
-      .catch((err) => {
-        poolPromise = null;
-        throw err;
-      });
+    const pool = new sql.ConnectionPool(config);
+    pool.on('error', (err) => {
+      console.error('[DB Pool Error]', err);
+      poolPromise = null;
+    });
+    poolPromise = pool.connect().catch((err) => {
+      poolPromise = null;
+      throw err;
+    });
   }
   return poolPromise;
 }

@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/app_theme.dart';
 import '../../core/formatters.dart';
+import '../widgets/bako_mascot.dart';
 import '../widgets/common_widgets.dart';
 
 class DateRangeResult {
@@ -120,6 +121,8 @@ class _HotelDateRangeSheetState extends State<_HotelDateRangeSheet> {
             padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
             child: Row(
               children: [
+                const BakoMascot(size: 36, mood: BakoMood.smile),
+                const SizedBox(width: 10),
                 const Expanded(
                   child: Text('Pilih tanggal perjalanan', style: AppText.title),
                 ),

@@ -2,8 +2,9 @@
 
 Aplikasi **BarangKu: Daftar Barang Bersama** dengan database **SQL Server (`SQLEXPRESS`)** dan backend **Node.js**.
 
-- **Akun Demo:** `angkasa@email.com` / `barangku123`
+- **Akun Demo (langsung terisi otomatis di layar Masuk):** `angkasa@email.com` / `barangku123`
 - **Kode Undangan Demo:** `x7k2p`
+- **Koneksi Server:** Backend otomatis menjaga `adb reverse tcp:3000 tcp:3000` saat HP tersambung USB, dan aplikasi otomatis *fallback* ke IP Wi-Fi laptop atau emulator.
 
 ---
 

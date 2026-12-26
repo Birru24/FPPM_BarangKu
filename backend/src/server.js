@@ -173,29 +173,30 @@ async function hydrateDaftarByIds(pool, daftarIds) {
 
   const inClause = idList.join(',');
 
-  const [daftarRes, anggotaRes, barangRes] = await Promise.all([
-    pool.request().query(`
-      SELECT id_daftar, judul, keterangan, tanggal_berangkat, tanggal_pulang,
-             kode_bagikan, link_aktif, diarsipkan, tanggal_dibuat
-      FROM dbo.daftar
-      WHERE id_daftar IN (${inClause})
-    `),
-    pool.request().query(`
-      SELECT id_anggota, id_daftar, id_user, nama_tampil, peran, token_akses, tanggal_bergabung
-      FROM dbo.anggota
-      WHERE id_daftar IN (${inClause})
-      ORDER BY CASE WHEN peran = N'pemilik' THEN 0 ELSE 1 END, tanggal_bergabung ASC
-    `),
-    pool.request().query(`
-      SELECT b.id_barang, b.id_daftar, b.nama_barang, b.jumlah, b.kategori,
-             b.keterangan, b.foto_barang, b.sudah_dikemas, b.sudah_dikemas_pulang, b.tanggal_diubah,
-             p.nama_pembawa, p.token_pembawa, p.tanggal_dipilih
-      FROM dbo.barang b
-      LEFT JOIN dbo.pembawa p ON p.id_barang = b.id_barang
-      WHERE b.id_daftar IN (${inClause})
-      ORDER BY b.id_barang ASC
-    `),
-  ]);
+  // Jalankan berurutan (sangat cepat & mencegah deadlock/timeout pada driver ODBC msnodesqlv8)
+  const daftarRes = await pool.request().query(`
+    SELECT id_daftar, judul, keterangan, tanggal_berangkat, tanggal_pulang,
+           kode_bagikan, link_aktif, diarsipkan, tanggal_dibuat
+    FROM dbo.daftar
+    WHERE id_daftar IN (${inClause})
+  `);
+
+  const anggotaRes = await pool.request().query(`
+    SELECT id_anggota, id_daftar, id_user, nama_tampil, peran, token_akses, tanggal_bergabung
+    FROM dbo.anggota
+    WHERE id_daftar IN (${inClause})
+    ORDER BY CASE WHEN peran = N'pemilik' THEN 0 ELSE 1 END, tanggal_bergabung ASC
+  `);
+
+  const barangRes = await pool.request().query(`
+    SELECT b.id_barang, b.id_daftar, b.nama_barang, b.jumlah, b.kategori,
+           b.keterangan, b.foto_barang, b.sudah_dikemas, b.sudah_dikemas_pulang, b.tanggal_diubah,
+           p.nama_pembawa, p.token_pembawa, p.tanggal_dipilih
+    FROM dbo.barang b
+    LEFT JOIN dbo.pembawa p ON p.id_barang = b.id_barang
+    WHERE b.id_daftar IN (${inClause})
+    ORDER BY b.id_barang ASC
+  `);
 
   const anggotaByDaftar = new Map();
   for (const row of anggotaRes.recordset) {
@@ -490,6 +491,78 @@ app.put('/api/profile/password', requireUser, async (req, res, next) => {
       .query('UPDATE dbo.users SET password_hash = @hash WHERE id_user = @id');
 
     res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------- Home Bundle (1 request untuk Beranda) ----------------
+
+app.get('/api/home', requireUser, async (req, res, next) => {
+  try {
+    const pool = await getPool();
+
+    const statsRes = await pool
+      .request()
+      .input('id_user', sql.Int, req.user.id_user)
+      .query(`
+        SELECT
+          SUM(CASE WHEN a.peran = N'pemilik' THEN 1 ELSE 0 END) AS daftarKamu,
+          SUM(CASE WHEN a.peran = N'teman' THEN 1 ELSE 0 END) AS diajakTeman,
+          (
+            SELECT COUNT(*)
+            FROM dbo.pembawa p
+            INNER JOIN dbo.anggota a2 ON a2.token_akses = p.token_pembawa
+            WHERE a2.id_user = @id_user
+          ) AS kamuBawa
+        FROM dbo.anggota a
+        WHERE a.id_user = @id_user
+      `);
+    const s = statsRes.recordset[0] || {};
+
+    const idsRes = await pool
+      .request()
+      .input('id_user', sql.Int, req.user.id_user)
+      .query(`
+        SELECT d.id_daftar, d.diarsipkan
+        FROM dbo.daftar d
+        INNER JOIN dbo.anggota a ON a.id_daftar = d.id_daftar
+        WHERE a.id_user = @id_user
+        ORDER BY
+          CASE WHEN d.tanggal_berangkat IS NULL THEN 1 ELSE 0 END,
+          d.tanggal_berangkat ASC,
+          d.tanggal_dibuat DESC
+      `);
+
+    const allIds = idsRes.recordset.map((r) => r.id_daftar);
+    const hydrated = await hydrateDaftarByIds(pool, allIds);
+    const activeDaftar = hydrated.filter((d) => !d.diarsipkan);
+    const archivedDaftar = hydrated.filter((d) => d.diarsipkan);
+
+    const notifRes = await pool
+      .request()
+      .input('id_user', sql.Int, req.user.id_user)
+      .query(`
+        SELECT TOP 50 id_notifikasi, id_user, id_daftar, judul, pesan, tipe, sudah_dibaca, tanggal_dibuat
+        FROM dbo.notifikasi
+        WHERE id_user = @id_user
+        ORDER BY tanggal_dibuat DESC, id_notifikasi DESC
+      `);
+    const notifikasi = notifRes.recordset.map(serializeNotifikasi);
+    const unreadCount = notifikasi.filter((n) => !n.sudahDibaca).length;
+
+    res.json({
+      user: serializeUser(req.user),
+      stats: {
+        daftarKamu: Number(s.daftarKamu || 0),
+        diajakTeman: Number(s.diajakTeman || 0),
+        kamuBawa: Number(s.kamuBawa || 0),
+      },
+      daftar: activeDaftar,
+      archived: archivedDaftar,
+      notifikasi,
+      unreadCount,
+    });
   } catch (err) {
     next(err);
   }

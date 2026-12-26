@@ -10,6 +10,7 @@ import '../../data/models.dart';
 import '../../services/session_controller.dart';
 import '../sheets/item_sheet.dart';
 import '../sheets/share_sheet.dart';
+import '../widgets/bako_mascot.dart';
 import '../widgets/common_widgets.dart';
 import 'daftar_form_screen.dart';
 import 'packing_screen.dart';
@@ -321,6 +322,13 @@ class _DaftarDetailScreenState extends State<DaftarDetailScreen> {
                                           ),
                                         ),
                                       ),
+                                      const Spacer(),
+                                      BakoMascot(
+                                        size: 46,
+                                        mood: d.semuaDikemas
+                                            ? BakoMood.happy
+                                            : BakoMood.smile,
+                                      ),
                                     ],
                                   ),
                                   const SizedBox(height: 14),
@@ -386,8 +394,7 @@ class _DaftarDetailScreenState extends State<DaftarDetailScreen> {
                                 ),
                                 child: const Column(
                                   children: [
-                                    Icon(LucideIcons.packageOpen,
-                                        size: 38, color: AppColors.muted),
+                                    BakoMascot(size: 86, mood: BakoMood.surprised),
                                     SizedBox(height: 10),
                                     Text('Belum ada barang di daftar ini.',
                                         style: AppText.subtitle),
