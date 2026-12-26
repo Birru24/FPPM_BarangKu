@@ -1,0 +1,342 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+
+import '../core/app_config.dart';
+import '../core/formatters.dart';
+import '../data/models.dart';
+
+class ApiException implements Exception {
+  const ApiException(this.message, [this.statusCode]);
+
+  final String message;
+  final int? statusCode;
+
+  @override
+  String toString() => message;
+}
+
+class ApiClient {
+  ApiClient({http.Client? client}) : _client = client ?? http.Client();
+
+  final http.Client _client;
+
+  Uri _uri(String path) => Uri.parse('${AppConfig.normalizedBase}$path');
+
+  Map<String, String> _headers(String? token, {bool json = true}) {
+    final map = <String, String>{};
+    if (json) map['Content-Type'] = 'application/json';
+    if (token != null && token.isNotEmpty) {
+      map['Authorization'] = 'Bearer $token';
+    }
+    return map;
+  }
+
+  Map<String, dynamic> _decode(http.Response res) {
+    Map<String, dynamic> data;
+    try {
+      data = jsonDecode(res.body) as Map<String, dynamic>;
+    } catch (_) {
+      throw ApiException('Respon server tidak valid (${res.statusCode}).', res.statusCode);
+    }
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw ApiException(
+        data['error'] as String? ?? 'Permintaan gagal (${res.statusCode}).',
+        res.statusCode,
+      );
+    }
+    return data;
+  }
+
+  Future<Map<String, dynamic>> _send(Future<http.Response> Function() call) async {
+    try {
+      final res = await call().timeout(const Duration(seconds: 12));
+      return _decode(res);
+    } on ApiException {
+      rethrow;
+    } on http.ClientException {
+      throw const ApiException('Tidak dapat terhubung ke server. Pastikan API backend berjalan.');
+    } catch (e) {
+      throw ApiException('Koneksi bermasalah: $e');
+    }
+  }
+
+  // ---------------- Auth ----------------
+
+  Future<({String token, AppUser user})> register({
+    required String nama,
+    required String email,
+    required String password,
+  }) async {
+    final data = await _send(() => _client.post(
+          _uri('/api/auth/register'),
+          headers: _headers(null),
+          body: jsonEncode({'nama': nama, 'email': email, 'password': password}),
+        ));
+    return (
+      token: data['token'] as String,
+      user: AppUser.fromJson(data['user'] as Map<String, dynamic>),
+    );
+  }
+
+  Future<({String token, AppUser user})> login({
+    required String email,
+    required String password,
+  }) async {
+    final data = await _send(() => _client.post(
+          _uri('/api/auth/login'),
+          headers: _headers(null),
+          body: jsonEncode({'email': email, 'password': password}),
+        ));
+    return (
+      token: data['token'] as String,
+      user: AppUser.fromJson(data['user'] as Map<String, dynamic>),
+    );
+  }
+
+  Future<void> logout(String token) async {
+    try {
+      await _send(() => _client.post(_uri('/api/auth/logout'), headers: _headers(token)));
+    } catch (_) {
+      // Tetap hapus sesi lokal meski server tidak terjangkau.
+    }
+  }
+
+  // ---------------- Profile ----------------
+
+  Future<({AppUser user, ProfileStats stats})> getProfile(String token) async {
+    final data = await _send(() => _client.get(_uri('/api/profile'), headers: _headers(token)));
+    return (
+      user: AppUser.fromJson(data['user'] as Map<String, dynamic>),
+      stats: ProfileStats.fromJson(data['stats'] as Map<String, dynamic>),
+    );
+  }
+
+  Future<AppUser> updateProfile(String token, {required String nama, required String email}) async {
+    final data = await _send(() => _client.put(
+          _uri('/api/profile'),
+          headers: _headers(token),
+          body: jsonEncode({'nama': nama, 'email': email}),
+        ));
+    return AppUser.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
+  Future<void> changePassword(
+    String token, {
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    await _send(() => _client.put(
+          _uri('/api/profile/password'),
+          headers: _headers(token),
+          body: jsonEncode({'oldPassword': oldPassword, 'newPassword': newPassword}),
+        ));
+  }
+
+  // ---------------- Daftar ----------------
+
+  Future<List<DaftarBawaan>> getDaftarList(String token) async {
+    final data = await _send(() => _client.get(_uri('/api/daftar'), headers: _headers(token)));
+    return (data['daftar'] as List<dynamic>)
+        .map((e) => DaftarBawaan.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<({DaftarBawaan daftar, Anggota me})> getDaftarDetail(String token, int daftarId) async {
+    final data = await _send(() => _client.get(_uri('/api/daftar/$daftarId'), headers: _headers(token)));
+    return (
+      daftar: DaftarBawaan.fromJson(data['daftar'] as Map<String, dynamic>),
+      me: Anggota.fromJson(data['me'] as Map<String, dynamic>),
+    );
+  }
+
+  Future<DaftarBawaan> createDaftar(
+    String token, {
+    required String judul,
+    String? keterangan,
+    DateTime? tanggalBerangkat,
+    DateTime? tanggalPulang,
+  }) async {
+    final data = await _send(() => _client.post(
+          _uri('/api/daftar'),
+          headers: _headers(token),
+          body: jsonEncode({
+            'judul': judul,
+            'keterangan': keterangan,
+            'tanggalBerangkat': tanggalBerangkat == null ? null : AppFormatters.toApiDate(tanggalBerangkat),
+            'tanggalPulang': tanggalPulang == null ? null : AppFormatters.toApiDate(tanggalPulang),
+          }),
+        ));
+    return DaftarBawaan.fromJson(data['daftar'] as Map<String, dynamic>);
+  }
+
+  Future<DaftarBawaan> updateDaftar(
+    String token,
+    int daftarId, {
+    String? judul,
+    String? keterangan,
+    DateTime? tanggalBerangkat,
+    DateTime? tanggalPulang,
+    bool clearTanggalBerangkat = false,
+    bool clearTanggalPulang = false,
+    bool? linkAktif,
+  }) async {
+    final body = <String, dynamic>{};
+    if (judul != null) body['judul'] = judul;
+    if (keterangan != null) body['keterangan'] = keterangan;
+    if (clearTanggalBerangkat) {
+      body['tanggalBerangkat'] = null;
+    } else if (tanggalBerangkat != null) {
+      body['tanggalBerangkat'] = AppFormatters.toApiDate(tanggalBerangkat);
+    }
+    if (clearTanggalPulang) {
+      body['tanggalPulang'] = null;
+    } else if (tanggalPulang != null) {
+      body['tanggalPulang'] = AppFormatters.toApiDate(tanggalPulang);
+    }
+    if (linkAktif != null) body['linkAktif'] = linkAktif;
+
+    final data = await _send(() => _client.put(
+          _uri('/api/daftar/$daftarId'),
+          headers: _headers(token),
+          body: jsonEncode(body),
+        ));
+    return DaftarBawaan.fromJson(data['daftar'] as Map<String, dynamic>);
+  }
+
+  Future<void> deleteDaftar(String token, int daftarId) async {
+    await _send(() => _client.delete(_uri('/api/daftar/$daftarId'), headers: _headers(token)));
+  }
+
+  Future<DaftarBawaan> resetKemas(String token, int daftarId) async {
+    final data = await _send(() => _client.post(
+          _uri('/api/daftar/$daftarId/reset-kemas'),
+          headers: _headers(token),
+        ));
+    return DaftarBawaan.fromJson(data['daftar'] as Map<String, dynamic>);
+  }
+
+  // ---------------- Barang & Foto ----------------
+
+  Future<Barang> addBarang(
+    String token,
+    int daftarId, {
+    required String nama,
+    required int jumlah,
+    required String kategori,
+    String? keterangan,
+    Uint8List? photoBytes,
+    String? photoFilename,
+  }) async {
+    final req = http.MultipartRequest('POST', _uri('/api/daftar/$daftarId/barang'));
+    req.headers.addAll(_headers(token, json: false));
+    req.fields['nama'] = nama;
+    req.fields['jumlah'] = jumlah.toString();
+    req.fields['kategori'] = kategori;
+    if (keterangan != null && keterangan.trim().isNotEmpty) {
+      req.fields['keterangan'] = keterangan.trim();
+    }
+    if (photoBytes != null && photoBytes.isNotEmpty) {
+      req.files.add(http.MultipartFile.fromBytes(
+        'foto',
+        photoBytes,
+        filename: photoFilename ?? 'foto.jpg',
+      ));
+    }
+
+    try {
+      final streamed = await req.send().timeout(const Duration(seconds: 20));
+      final res = await http.Response.fromStream(streamed);
+      final data = _decode(res);
+      return Barang.fromJson(data['barang'] as Map<String, dynamic>);
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw const ApiException('Tidak dapat mengunggah ke server.');
+    }
+  }
+
+  Future<Barang> updateBarang(
+    String token,
+    int barangId, {
+    required String nama,
+    required int jumlah,
+    required String kategori,
+    String? keterangan,
+    Uint8List? photoBytes,
+    String? photoFilename,
+    bool hapusFoto = false,
+  }) async {
+    final req = http.MultipartRequest('PUT', _uri('/api/barang/$barangId'));
+    req.headers.addAll(_headers(token, json: false));
+    req.fields['nama'] = nama;
+    req.fields['jumlah'] = jumlah.toString();
+    req.fields['kategori'] = kategori;
+    req.fields['keterangan'] = keterangan?.trim() ?? '';
+    if (hapusFoto) req.fields['hapusFoto'] = 'true';
+    if (photoBytes != null && photoBytes.isNotEmpty) {
+      req.files.add(http.MultipartFile.fromBytes(
+        'foto',
+        photoBytes,
+        filename: photoFilename ?? 'foto.jpg',
+      ));
+    }
+
+    try {
+      final streamed = await req.send().timeout(const Duration(seconds: 20));
+      final res = await http.Response.fromStream(streamed);
+      final data = _decode(res);
+      return Barang.fromJson(data['barang'] as Map<String, dynamic>);
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw const ApiException('Tidak dapat mengunggah ke server.');
+    }
+  }
+
+  Future<void> deleteBarang(String token, int barangId) async {
+    await _send(() => _client.delete(_uri('/api/barang/$barangId'), headers: _headers(token)));
+  }
+
+  Future<Barang> toggleBawa(String token, int barangId) async {
+    final data = await _send(() => _client.patch(
+          _uri('/api/barang/$barangId/bawa'),
+          headers: _headers(token),
+        ));
+    return Barang.fromJson(data['barang'] as Map<String, dynamic>);
+  }
+
+  Future<Barang> toggleKemas(String token, int barangId, {bool? sudahDikemas}) async {
+    final data = await _send(() => _client.patch(
+          _uri('/api/barang/$barangId/kemas'),
+          headers: _headers(token),
+          body: jsonEncode(sudahDikemas == null ? {} : {'sudahDikemas': sudahDikemas}),
+        ));
+    return Barang.fromJson(data['barang'] as Map<String, dynamic>);
+  }
+
+  // ---------------- Undangan & Tamu ----------------
+
+  Future<InvitePreview> getInvitePreview(String kode) async {
+    final data = await _send(() => _client.get(_uri('/api/invite/$kode'), headers: _headers(null)));
+    return InvitePreview.fromJson(data['invite'] as Map<String, dynamic>);
+  }
+
+  Future<({String tokenAkses, Anggota anggota, DaftarBawaan daftar})> joinInvite(
+    String kode, {
+    String? userToken,
+    String? guestName,
+  }) async {
+    final data = await _send(() => _client.post(
+          _uri('/api/invite/$kode/join'),
+          headers: _headers(userToken),
+          body: jsonEncode(guestName == null ? {} : {'nama': guestName}),
+        ));
+    return (
+      tokenAkses: data['tokenAkses'] as String,
+      anggota: Anggota.fromJson(data['anggota'] as Map<String, dynamic>),
+      daftar: DaftarBawaan.fromJson(data['daftar'] as Map<String, dynamic>),
+    );
+  }
+}

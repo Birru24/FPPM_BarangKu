@@ -1,0 +1,129 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../data/models.dart';
+import 'api_client.dart';
+
+class SessionController extends ChangeNotifier {
+  SessionController({ApiClient? api}) : api = api ?? ApiClient();
+
+  static const _keyToken = 'barangku_token_sesi';
+  static const _keyGuestTokens = 'barangku_guest_tokens';
+
+  final ApiClient api;
+
+  bool initialized = false;
+  bool loading = false;
+  String? token;
+  AppUser? currentUser;
+  ProfileStats stats = const ProfileStats(daftarKamu: 0, diajakTeman: 0, kamuBawa: 0);
+  List<DaftarBawaan> daftarList = [];
+  Map<int, String> guestTokens = {};
+
+  bool get isLoggedIn => token != null && currentUser != null;
+
+  Future<void> init() async {
+    final prefs = await SharedPreferences.getInstance();
+    token = prefs.getString(_keyToken);
+    final rawGuests = prefs.getString(_keyGuestTokens);
+    if (rawGuests != null) {
+      try {
+        final decoded = jsonDecode(rawGuests) as Map<String, dynamic>;
+        guestTokens = decoded.map((k, v) => MapEntry(int.parse(k), v as String));
+      } catch (_) {}
+    }
+
+    if (token != null) {
+      try {
+        await refreshHome();
+      } catch (_) {
+        // Sesi kadaluarsa / server belum siap; biarkan login ulang.
+        token = null;
+        currentUser = null;
+        await prefs.remove(_keyToken);
+      }
+    }
+    initialized = true;
+    notifyListeners();
+  }
+
+  Future<void> login(String email, String password) async {
+    loading = true;
+    notifyListeners();
+    try {
+      final res = await api.login(email: email, password: password);
+      token = res.token;
+      currentUser = res.user;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_keyToken, res.token);
+      await refreshHome();
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> register(String nama, String email, String password) async {
+    loading = true;
+    notifyListeners();
+    try {
+      final res = await api.register(nama: nama, email: email, password: password);
+      token = res.token;
+      currentUser = res.user;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_keyToken, res.token);
+      await refreshHome();
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> logout() async {
+    if (token != null) {
+      await api.logout(token!);
+    }
+    token = null;
+    currentUser = null;
+    daftarList = [];
+    stats = const ProfileStats(daftarKamu: 0, diajakTeman: 0, kamuBawa: 0);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_keyToken);
+    notifyListeners();
+  }
+
+  Future<void> refreshHome() async {
+    if (token == null) return;
+    final profileFuture = api.getProfile(token!);
+    final listFuture = api.getDaftarList(token!);
+    final profile = await profileFuture;
+    final lists = await listFuture;
+    currentUser = profile.user;
+    stats = profile.stats;
+    daftarList = lists;
+    notifyListeners();
+  }
+
+  Future<void> updateProfile({required String nama, required String email}) async {
+    if (token == null) return;
+    currentUser = await api.updateProfile(token!, nama: nama, email: email);
+    await refreshHome();
+  }
+
+  Future<void> changePassword({required String oldPassword, required String newPassword}) async {
+    if (token == null) return;
+    await api.changePassword(token!, oldPassword: oldPassword, newPassword: newPassword);
+  }
+
+  Future<void> saveGuestToken(int daftarId, String tokenAkses) async {
+    guestTokens[daftarId] = tokenAkses;
+    final prefs = await SharedPreferences.getInstance();
+    final map = guestTokens.map((k, v) => MapEntry(k.toString(), v));
+    await prefs.setString(_keyGuestTokens, jsonEncode(map));
+    notifyListeners();
+  }
+
+  String? tokenForDaftar(int daftarId) => token ?? guestTokens[daftarId];
+}

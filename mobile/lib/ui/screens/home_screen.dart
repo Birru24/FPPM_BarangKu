@@ -1,0 +1,589 @@
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/app_theme.dart';
+import '../../core/formatters.dart';
+import '../../data/models.dart';
+import '../../services/session_controller.dart';
+import '../sheets/share_sheet.dart';
+import '../widgets/bako_mascot.dart';
+import '../widgets/common_widgets.dart';
+import 'daftar_detail_screen.dart';
+import 'daftar_form_screen.dart';
+import 'invite_join_screen.dart';
+import 'packing_screen.dart';
+import 'profile_screen.dart';
+
+/// Layar 3 (Beranda kosong) & Layar 4 (Beranda terisi) sesuai Gambar 6 & 7.
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  Future<void> _refresh() async {
+    try {
+      await context.read<SessionController>().refreshHome();
+    } catch (e) {
+      if (mounted) showSnack(context, e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _openCreateDaftar() async {
+    final created = await Navigator.push<DaftarBawaan>(
+      context,
+      MaterialPageRoute(builder: (_) => const DaftarFormScreen()),
+    );
+    if (created != null && mounted) {
+      await _refresh();
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => DaftarDetailScreen(daftarId: created.id)),
+      );
+      if (mounted) _refresh();
+    }
+  }
+
+  Future<void> _openDetail(int daftarId) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => DaftarDetailScreen(daftarId: daftarId)),
+    );
+    if (mounted) _refresh();
+  }
+
+  Future<void> _openPacking(DaftarBawaan daftar) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => PackingScreen(daftarId: daftar.id)),
+    );
+    if (mounted) _refresh();
+  }
+
+  Future<void> _openJoinCodeDialog() async {
+    final ctrl = TextEditingController();
+    final kode = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Buka link / kode teman'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'Masukkan kode, misal: x7k2p'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: const Text('Buka'),
+          ),
+        ],
+      ),
+    );
+    if (kode != null && kode.isNotEmpty && mounted) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => InviteJoinScreen(kode: kode)),
+      );
+      if (mounted) _refresh();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = context.watch<SessionController>();
+    final user = session.currentUser;
+    final lists = session.daftarList;
+
+    if (user == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    final isEmpty = lists.isEmpty;
+
+    return Scaffold(
+      floatingActionButton: isEmpty
+          ? null
+          : FloatingActionButton(
+              backgroundColor: AppColors.amber,
+              foregroundColor: AppColors.navy,
+              shape: const CircleBorder(),
+              onPressed: _openCreateDaftar,
+              child: const Icon(LucideIcons.plus, size: 26),
+            ),
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
+            children: [
+              // Header sapaan + tanggal + avatar profil
+              Row(
+                children: [
+                  const BakoMascot(size: 36, mood: BakoMood.smile),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Halo, ${user.nama}!', style: AppText.title),
+                        Text(
+                          AppFormatters.hariTanggal(DateTime.now()),
+                          style: AppText.caption,
+                        ),
+                      ],
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const ProfileScreen()),
+                      );
+                      if (mounted) _refresh();
+                    },
+                    borderRadius: BorderRadius.circular(99),
+                    child: MemberAvatar(
+                      name: user.nama,
+                      size: 40,
+                      backgroundColor: AppColors.amber,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              if (isEmpty)
+                _EmptyHomeContent(
+                  onCreate: _openCreateDaftar,
+                  onJoinCode: _openJoinCodeDialog,
+                )
+              else
+                _FilledHomeContent(
+                  user: user,
+                  lists: lists,
+                  onOpenDetail: _openDetail,
+                  onOpenPacking: _openPacking,
+                  onCreate: _openCreateDaftar,
+                  onSharePrimary: (d) async {
+                    final me = d.anggotaUntukUser(user.id);
+                    await showShareSheet(
+                      context,
+                      daftar: d,
+                      isOwner: me?.isPemilik ?? false,
+                    );
+                    if (mounted) _refresh();
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyHomeContent extends StatelessWidget {
+  const _EmptyHomeContent({
+    required this.onCreate,
+    required this.onJoinCode,
+  });
+
+  final VoidCallback onCreate;
+  final VoidCallback onJoinCode;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        const SizedBox(height: 24),
+        Container(
+          width: 170,
+          height: 170,
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(
+            color: AppColors.blue,
+            shape: BoxShape.circle,
+          ),
+          child: const BakoMascot(size: 120, mood: BakoMood.happy),
+        ),
+        const SizedBox(height: 22),
+        const Text('Belum ada daftar', style: AppText.headline),
+        const SizedBox(height: 8),
+        const Text(
+          'Bikin daftar bawaan pertamamu, lalu ajak teman pilih siapa bawa apa.',
+          textAlign: TextAlign.center,
+          style: AppText.bodyMuted,
+        ),
+        const SizedBox(height: 24),
+        PrimaryButton(
+          label: 'Buat daftar pertama',
+          icon: LucideIcons.plus,
+          onPressed: onCreate,
+        ),
+        const SizedBox(height: 24),
+        InkWell(
+          onTap: onJoinCode,
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.mint,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Row(
+              children: [
+                BakoMascot(size: 46, mood: BakoMood.surprised),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Diajak teman?', style: AppText.subtitle),
+                      SizedBox(height: 2),
+                      Text(
+                        'Buka link dari temanmu atau ketuk di sini untuk memasukkan kode.',
+                        style: AppText.caption,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FilledHomeContent extends StatelessWidget {
+  const _FilledHomeContent({
+    required this.user,
+    required this.lists,
+    required this.onOpenDetail,
+    required this.onOpenPacking,
+    required this.onCreate,
+    required this.onSharePrimary,
+  });
+
+  final AppUser user;
+  final List<DaftarBawaan> lists;
+  final void Function(int id) onOpenDetail;
+  final void Function(DaftarBawaan d) onOpenPacking;
+  final VoidCallback onCreate;
+  final void Function(DaftarBawaan d) onSharePrimary;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = lists.first;
+    final others = lists.skip(1).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Kartu daftar terdekat (Amber) sesuai Gambar 7
+        InkWell(
+          onTap: () => onOpenDetail(primary.id),
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: AppColors.amber,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: AppColors.navy,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(LucideIcons.calendar, size: 13, color: Colors.white),
+                                const SizedBox(width: 5),
+                                Text(
+                                  AppFormatters.countdownBerangkat(primary.tanggalBerangkat),
+                                  style: AppText.caption.copyWith(color: Colors.white),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(primary.judul, style: AppText.headline),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${primary.totalBarang} barang · ${primary.jumlahAnggota} orang',
+                            style: AppText.body.copyWith(
+                              color: AppColors.navy.withValues(alpha: 0.8),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    ProgressRing(
+                      value: primary.progresDikemas,
+                      label: '${primary.jumlahDikemas}/${primary.totalBarang}',
+                      sublabel: 'dikemas',
+                      size: 68,
+                      trackColor: AppColors.navy.withValues(alpha: 0.2),
+                      progressColor: AppColors.navy,
+                      textColor: AppColors.navy,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    AvatarStack(
+                      names: primary.anggota.map((e) => e.namaTampil).toList(),
+                      size: 30,
+                      borderColor: AppColors.amber,
+                    ),
+                    const Spacer(),
+                    ElevatedButton(
+                      onPressed: () => onOpenPacking(primary),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: AppColors.navy,
+                        minimumSize: const Size(0, 38),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        shape: const StadiumBorder(),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('Lanjut mengemas', style: AppText.label),
+                          SizedBox(width: 4),
+                          Icon(LucideIcons.chevronRight, size: 16),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        // Baris grup yang menunjukkan barang belum ada pembawanya
+        InkWell(
+          onTap: () => onOpenDetail(primary.id),
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.blueLight),
+            ),
+            child: Row(
+              children: [
+                AvatarStack(
+                  names: primary.anggota.map((e) => e.namaTampil).toList(),
+                  size: 28,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Grup ${primary.judul}', style: AppText.label),
+                      Text(
+                        primary.jumlahBelumDibawa == 0
+                            ? 'Semua barang sudah ada pembawanya'
+                            : '${primary.jumlahBelumDibawa} barang belum ada yang bawa',
+                        style: AppText.caption,
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(LucideIcons.chevronRight, size: 18, color: AppColors.muted),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        const Text('Mau ngapain hari ini?', style: AppText.subtitle),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _ShortcutCard(
+                color: AppColors.amberPale,
+                icon: LucideIcons.plus,
+                label: 'Buat daftar',
+                onTap: onCreate,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _ShortcutCard(
+                color: AppColors.blueLight,
+                icon: LucideIcons.userPlus,
+                label: 'Ajak teman',
+                onTap: () => onSharePrimary(primary),
+              ),
+            ),
+          ],
+        ),
+        if (others.isNotEmpty) ...[
+          const SizedBox(height: 22),
+          Row(
+            children: [
+              const Expanded(child: Text('Daftar lain', style: AppText.subtitle)),
+              Text('${others.length} daftar', style: AppText.caption),
+            ],
+          ),
+          const SizedBox(height: 10),
+          for (final item in others) ...[
+            _OtherListTile(
+              daftar: item,
+              currentUserId: user.id,
+              onTap: () => onOpenDetail(item.id),
+            ),
+            const SizedBox(height: 10),
+          ],
+        ],
+      ],
+    );
+  }
+}
+
+class _ShortcutCard extends StatelessWidget {
+  const _ShortcutCard({
+    required this.color,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final Color color;
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 18, color: AppColors.navy),
+            ),
+            const SizedBox(height: 10),
+            Text(label, style: AppText.label),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OtherListTile extends StatelessWidget {
+  const _OtherListTile({
+    required this.daftar,
+    required this.currentUserId,
+    required this.onTap,
+  });
+
+  final DaftarBawaan daftar;
+  final int currentUserId;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final me = daftar.anggotaUntukUser(currentUserId);
+    final isOwn = me?.isPemilik ?? false;
+    final pemilik = daftar.pemilik?.namaTampil ?? 'Teman';
+    final myCount = daftar.jumlahDibawaToken(me?.tokenAkses);
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.blueLight),
+        ),
+        child: Row(
+          children: [
+            isOwn
+                ? Container(
+                    width: 40,
+                    height: 40,
+                    decoration: const BoxDecoration(
+                      color: AppColors.bluePale,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(LucideIcons.backpack, size: 19, color: AppColors.navy),
+                  )
+                : MemberAvatar(name: pemilik, size: 40, backgroundColor: AppColors.blueLight),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(daftar.judul, style: AppText.subtitle),
+                  Text(
+                    isOwn
+                        ? '${daftar.totalBarang} barang · ${daftar.jumlahAnggota == 1 ? 'cuma kamu' : '${daftar.jumlahAnggota} orang'}'
+                        : 'dari $pemilik · ${daftar.totalBarang} barang',
+                    style: AppText.caption,
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: isOwn ? AppColors.bluePale : AppColors.amberPale,
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Text(
+                isOwn ? 'Pribadi' : 'Kamu bawa $myCount',
+                style: AppText.caption.copyWith(
+                  color: AppColors.navy,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
