@@ -6,7 +6,6 @@ import '../../core/app_theme.dart';
 import '../../core/formatters.dart';
 import '../../data/models.dart';
 import '../../services/session_controller.dart';
-import '../sheets/share_sheet.dart';
 import '../widgets/bako_mascot.dart';
 import '../widgets/common_widgets.dart';
 import 'archive_template_screen.dart';
@@ -58,10 +57,12 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) _refresh();
   }
 
-  Future<void> _openPacking(DaftarBawaan daftar) async {
+  Future<void> _openPacking(DaftarBawaan daftar, {PackingMode mode = PackingMode.berangkat}) async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => PackingScreen(daftarId: daftar.id)),
+      MaterialPageRoute(
+        builder: (_) => PackingScreen(daftarId: daftar.id, initialMode: mode),
+      ),
     );
     if (mounted) _refresh();
   }
@@ -100,12 +101,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final session = context.watch<SessionController>();
     final user = session.currentUser;
     final lists = session.daftarList;
+    final archivedFinished = session.archivedList.where((d) => d.semuaDikemasPulang).toList();
 
     if (user == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    final isEmpty = lists.isEmpty;
+    final isEmpty = lists.isEmpty && archivedFinished.isEmpty;
 
     return Scaffold(
       floatingActionButton: isEmpty
@@ -207,6 +209,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _FilledHomeContent(
                   user: user,
                   lists: lists,
+                  archivedFinished: archivedFinished,
                   onOpenDetail: _openDetail,
                   onOpenPacking: _openPacking,
                   onCreate: _openCreateDaftar,
@@ -214,15 +217,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     await Navigator.push(
                       context,
                       MaterialPageRoute(builder: (_) => const ArchiveTemplateScreen()),
-                    );
-                    if (mounted) _refresh();
-                  },
-                  onSharePrimary: (d) async {
-                    final me = d.anggotaUntukUser(user.id);
-                    await showShareSheet(
-                      context,
-                      daftar: d,
-                      isOwner: me?.isPemilik ?? false,
                     );
                     if (mounted) _refresh();
                   },
@@ -313,163 +307,282 @@ class _FilledHomeContent extends StatelessWidget {
   const _FilledHomeContent({
     required this.user,
     required this.lists,
+    required this.archivedFinished,
     required this.onOpenDetail,
     required this.onOpenPacking,
     required this.onCreate,
     required this.onOpenTemplates,
-    required this.onSharePrimary,
   });
 
   final AppUser user;
   final List<DaftarBawaan> lists;
+  final List<DaftarBawaan> archivedFinished;
   final void Function(int id) onOpenDetail;
-  final void Function(DaftarBawaan d) onOpenPacking;
+  final void Function(DaftarBawaan d, {PackingMode mode}) onOpenPacking;
   final VoidCallback onCreate;
   final VoidCallback onOpenTemplates;
-  final void Function(DaftarBawaan d) onSharePrimary;
+
+  bool _isOngoingToday(DaftarBawaan d) {
+    final start = d.tanggalBerangkat;
+    if (start == null) return false;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final startDay = DateTime(start.year, start.month, start.day);
+    final end = d.tanggalPulang;
+    final endDay = end == null ? startDay : DateTime(end.year, end.month, end.day);
+    return !today.isBefore(startDay) && !today.isAfter(endDay);
+  }
+
+  /// Prioritas box kuning di Beranda:
+  /// 1. Perjalanan yang sedang berlangsung hari ini (selama belum selesai kemas pulang)
+  ///    -> bisa langsung akses "Kemas sebelum pulang" jika berangkat sudah selesai.
+  /// 2. Perjalanan terdekat yang belum selesai mengemas berangkat (`!d.semuaDikemas`).
+  /// Perjalanan yang sudah selesai mengemas pulang tidak pernah tampil di box kuning.
+  DaftarBawaan? _pickHeroTrip() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    // 1. Cek perjalanan yang sedang berlangsung hari ini dan belum selesai kemas pulang
+    final ongoing = lists
+        .where((d) => _isOngoingToday(d) && !d.semuaDikemasPulang)
+        .toList();
+    if (ongoing.isNotEmpty) {
+      ongoing.sort((a, b) => a.tanggalBerangkat!.compareTo(b.tanggalBerangkat!));
+      return ongoing.first;
+    }
+
+    // 2. Perjalanan terdekat yang belum selesai mengemas berangkat
+    final unfinished = lists.where((d) => !d.semuaDikemas).toList();
+    if (unfinished.isEmpty) return null;
+
+    int rank(DaftarBawaan d) {
+      final t = d.tanggalBerangkat;
+      if (t == null) return 2;
+      final day = DateTime(t.year, t.month, t.day);
+      if (!day.isBefore(today)) return 0; // Mendatang
+      return 1; // Sudah lewat tapi belum selesai kemas
+    }
+
+    unfinished.sort((a, b) {
+      final ra = rank(a);
+      final rb = rank(b);
+      if (ra != rb) return ra.compareTo(rb);
+      final ta = a.tanggalBerangkat;
+      final tb = b.tanggalBerangkat;
+      if (ta != null && tb != null) {
+        final cmp = ta.compareTo(tb);
+        if (cmp != 0) return cmp;
+      }
+      return b.dibuat.compareTo(a.dibuat);
+    });
+
+    return unfinished.first;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final primary = lists.first;
-    final others = lists.skip(1).toList();
+    final primary = _pickHeroTrip();
+    final primaryIsOngoingReturn =
+        primary != null && _isOngoingToday(primary) && primary.semuaDikemas;
+    // Daftar lain = perjalanan mendatang lainnya + arsip perjalanan yang sudah selesai pulang
+    final upcomingOthers = primary == null
+        ? lists
+        : lists.where((d) => d.id != primary.id).toList();
+    final others = [...upcomingOthers, ...archivedFinished];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Kartu daftar terdekat (Amber) sesuai Gambar 7
-        InkWell(
-          onTap: () => onOpenDetail(primary.id),
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          child: Container(
+        if (primary != null) ...[
+          // Kartu perjalanan saat ini (berlangsung) atau terdekat yang belum selesai mengemas (Amber)
+          InkWell(
+            onTap: () => onOpenDetail(primary.id),
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: AppColors.amber,
+                borderRadius: BorderRadius.circular(AppRadius.card),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: AppColors.navy,
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    primaryIsOngoingReturn
+                                        ? LucideIcons.mapPin
+                                        : LucideIcons.calendar,
+                                    size: 13,
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    primaryIsOngoingReturn
+                                        ? 'Sedang berlangsung'
+                                        : AppFormatters.countdownBerangkat(
+                                            primary.tanggalBerangkat),
+                                    style: AppText.caption.copyWith(color: Colors.white),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(primary.judul, style: AppText.headline),
+                            const SizedBox(height: 4),
+                            Text(
+                              primaryIsOngoingReturn
+                                  ? '${primary.totalBarang} barang · cek sebelum pulang'
+                                  : '${primary.totalBarang} barang · ${primary.jumlahAnggota} orang',
+                              style: AppText.body.copyWith(
+                                color: AppColors.navy.withValues(alpha: 0.8),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      ProgressRing(
+                        value: primaryIsOngoingReturn
+                            ? primary.progresDikemasPulang
+                            : primary.progresDikemas,
+                        label: primaryIsOngoingReturn
+                            ? '${primary.jumlahDikemasPulang}/${primary.totalBarang}'
+                            : '${primary.jumlahDikemas}/${primary.totalBarang}',
+                        sublabel: primaryIsOngoingReturn ? 'pulang' : 'dikemas',
+                        size: 68,
+                        trackColor: AppColors.navy.withValues(alpha: 0.2),
+                        progressColor: AppColors.navy,
+                        textColor: AppColors.navy,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      AvatarStack(
+                        names: primary.anggota.map((e) => e.namaTampil).toList(),
+                        size: 30,
+                        borderColor: AppColors.amber,
+                      ),
+                      const Spacer(),
+                      ElevatedButton(
+                        onPressed: () => onOpenPacking(
+                          primary,
+                          mode: primaryIsOngoingReturn
+                              ? PackingMode.pulang
+                              : PackingMode.berangkat,
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: AppColors.navy,
+                          minimumSize: const Size(0, 38),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          shape: const StadiumBorder(),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              primaryIsOngoingReturn
+                                  ? 'Kemas sebelum pulang'
+                                  : 'Lanjut mengemas',
+                              style: AppText.label,
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(LucideIcons.chevronRight, size: 16),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          // Baris grup yang menunjukkan barang belum ada pembawanya
+          InkWell(
+            onTap: () => onOpenDetail(primary.id),
+            borderRadius: BorderRadius.circular(18),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppColors.blueLight),
+              ),
+              child: Row(
+                children: [
+                  AvatarStack(
+                    names: primary.anggota.map((e) => e.namaTampil).toList(),
+                    size: 28,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Grup ${primary.judul}', style: AppText.label),
+                        Text(
+                          primary.jumlahBelumDibawa == 0
+                              ? 'Semua barang sudah ada pembawanya'
+                              : '${primary.jumlahBelumDibawa} barang belum ada yang bawa',
+                          style: AppText.caption,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(LucideIcons.chevronRight, size: 18, color: AppColors.muted),
+                ],
+              ),
+            ),
+          ),
+        ] else ...[
+          // Semua perjalanan aktif sudah selesai mengemas
+          Container(
             width: double.infinity,
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: AppColors.amber,
+              color: AppColors.mint,
               borderRadius: BorderRadius.circular(AppRadius.card),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: const Row(
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: AppColors.navy,
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(LucideIcons.calendar, size: 13, color: Colors.white),
-                                const SizedBox(width: 5),
-                                Text(
-                                  AppFormatters.countdownBerangkat(primary.tanggalBerangkat),
-                                  style: AppText.caption.copyWith(color: Colors.white),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(primary.judul, style: AppText.headline),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${primary.totalBarang} barang · ${primary.jumlahAnggota} orang',
-                            style: AppText.body.copyWith(
-                              color: AppColors.navy.withValues(alpha: 0.8),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    ProgressRing(
-                      value: primary.progresDikemas,
-                      label: '${primary.jumlahDikemas}/${primary.totalBarang}',
-                      sublabel: 'dikemas',
-                      size: 68,
-                      trackColor: AppColors.navy.withValues(alpha: 0.2),
-                      progressColor: AppColors.navy,
-                      textColor: AppColors.navy,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    AvatarStack(
-                      names: primary.anggota.map((e) => e.namaTampil).toList(),
-                      size: 30,
-                      borderColor: AppColors.amber,
-                    ),
-                    const Spacer(),
-                    ElevatedButton(
-                      onPressed: () => onOpenPacking(primary),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: AppColors.navy,
-                        minimumSize: const Size(0, 38),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        shape: const StadiumBorder(),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text('Lanjut mengemas', style: AppText.label),
-                          SizedBox(width: 4),
-                          Icon(LucideIcons.chevronRight, size: 16),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        // Baris grup yang menunjukkan barang belum ada pembawanya
-        InkWell(
-          onTap: () => onOpenDetail(primary.id),
-          borderRadius: BorderRadius.circular(18),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.blueLight),
-            ),
-            child: Row(
-              children: [
-                AvatarStack(
-                  names: primary.anggota.map((e) => e.namaTampil).toList(),
-                  size: 28,
-                ),
-                const SizedBox(width: 10),
+                BakoMascot(size: 62, mood: BakoMood.happy),
+                SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Grup ${primary.judul}', style: AppText.label),
+                      Text('Semua tas sudah siap!', style: AppText.title),
+                      SizedBox(height: 4),
                       Text(
-                        primary.jumlahBelumDibawa == 0
-                            ? 'Semua barang sudah ada pembawanya'
-                            : '${primary.jumlahBelumDibawa} barang belum ada yang bawa',
+                        'Tidak ada perjalanan yang belum selesai dikemas. Kamu bisa arsipkan daftar lama jadi template.',
                         style: AppText.caption,
                       ),
                     ],
                   ),
                 ),
-                const Icon(LucideIcons.chevronRight, size: 18, color: AppColors.muted),
               ],
             ),
           ),
-        ),
+        ],
         const SizedBox(height: 20),
         const Text('Mau ngapain hari ini?', style: AppText.subtitle),
         const SizedBox(height: 10),
@@ -646,11 +759,23 @@ class _OtherListTile extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: isOwn ? AppColors.bluePale : AppColors.amberPale,
+                color: daftar.semuaDikemas
+                    ? AppColors.mint
+                    : isOwn
+                        ? AppColors.bluePale
+                        : AppColors.amberPale,
                 borderRadius: BorderRadius.circular(99),
               ),
               child: Text(
-                isOwn ? 'Pribadi' : 'Kamu bawa $myCount',
+                daftar.diarsipkan
+                    ? 'Arsip · Selesai'
+                    : daftar.semuaDikemasPulang
+                        ? 'Selesai pulang'
+                        : daftar.semuaDikemas
+                            ? 'Siap kemas pulang'
+                            : isOwn
+                                ? 'Pribadi'
+                                : 'Kamu bawa $myCount',
                 style: AppText.caption.copyWith(
                   color: AppColors.navy,
                   fontWeight: FontWeight.w700,

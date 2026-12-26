@@ -87,10 +87,18 @@ BEGIN
         keterangan      NVARCHAR(MAX) NULL,
         foto_barang     NVARCHAR(255) NULL,
         sudah_dikemas   BIT           NOT NULL CONSTRAINT DF_barang_dikemas DEFAULT 0,
+        sudah_dikemas_pulang BIT      NOT NULL CONSTRAINT DF_barang_dikemas_pulang DEFAULT 0,
         tanggal_diubah  DATETIME2     NOT NULL CONSTRAINT DF_barang_diubah DEFAULT SYSDATETIME(),
         CONSTRAINT FK_barang_daftar FOREIGN KEY (id_daftar)
             REFERENCES dbo.daftar(id_daftar) ON DELETE CASCADE
     );
+END
+GO
+
+IF COL_LENGTH(N'dbo.barang', N'sudah_dikemas_pulang') IS NULL
+BEGIN
+    ALTER TABLE dbo.barang
+    ADD sudah_dikemas_pulang BIT NOT NULL CONSTRAINT DF_barang_dikemas_pulang DEFAULT 0;
 END
 GO
 

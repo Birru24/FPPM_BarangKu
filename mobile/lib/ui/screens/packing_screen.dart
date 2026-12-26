@@ -7,28 +7,42 @@ import 'package:provider/provider.dart';
 import '../../core/app_theme.dart';
 import '../../data/models.dart';
 import '../../services/session_controller.dart';
+import '../sheets/item_sheet.dart';
 import '../widgets/common_widgets.dart';
 import 'success_screen.dart';
 
-/// Layar 11: Mengemas (sesuai Gambar 14 & Figma 13 Mengemas).
+enum PackingMode { berangkat, pulang }
+
+/// Layar 11: Mengemas — mendukung mode **Berangkat** dan **Pulang**
+/// (mengemas ulang barang bawaan + menambah barang baru yang dibeli saat perjalanan).
 class PackingScreen extends StatefulWidget {
-  const PackingScreen({super.key, required this.daftarId});
+  const PackingScreen({
+    super.key,
+    required this.daftarId,
+    this.initialMode = PackingMode.berangkat,
+  });
 
   final int daftarId;
+  final PackingMode initialMode;
 
   @override
   State<PackingScreen> createState() => _PackingScreenState();
 }
 
 class _PackingScreenState extends State<PackingScreen> {
+  late PackingMode _mode;
   DaftarBawaan? _daftar;
   Anggota? _me;
   bool _loading = true;
   Timer? _pollTimer;
 
+  bool get _isPulang => _mode == PackingMode.pulang;
+  String get _modeKey => _isPulang ? 'pulang' : 'berangkat';
+
   @override
   void initState() {
     super.initState();
+    _mode = widget.initialMode;
     _load();
     _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) => _load(silent: true));
   }
@@ -45,7 +59,8 @@ class _PackingScreenState extends State<PackingScreen> {
     final token = _token;
     if (token == null) return;
     try {
-      final res = await context.read<SessionController>().api.getDaftarDetail(token, widget.daftarId);
+      final res =
+          await context.read<SessionController>().api.getDaftarDetail(token, widget.daftarId);
       if (!mounted) return;
       setState(() {
         _daftar = res.daftar;
@@ -60,18 +75,44 @@ class _PackingScreenState extends State<PackingScreen> {
     }
   }
 
+  bool _isItemChecked(Barang b) => _isPulang ? b.sudahDikemasPulang : b.sudahDikemas;
+
   Future<void> _toggleKemas(Barang b) async {
     final token = _token;
     if (token == null) return;
     try {
-      await context.read<SessionController>().api.toggleKemas(token, b.id);
+      await context.read<SessionController>().api.toggleKemas(
+            token,
+            b.id,
+            mode: _modeKey,
+          );
       await _load(silent: true);
       final d = _daftar;
-      if (d != null && d.semuaDikemas && mounted) {
-        _openSuccess(d);
+      if (d != null && mounted) {
+        final done = _isPulang ? d.semuaDikemasPulang : d.semuaDikemas;
+        if (done) _openSuccess(d);
       }
     } catch (e) {
       if (mounted) showSnack(context, e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _addReturnItem() async {
+    final d = _daftar;
+    final token = _token;
+    if (d == null || token == null) return;
+    final added = await showItemSheet(
+      context,
+      daftarId: d.id,
+      daftarJudul: d.judul,
+      authToken: token,
+      dariModePulang: _isPulang,
+    );
+    if (added == true && mounted) {
+      await _load(silent: true);
+      if (mounted) {
+        showSnack(context, 'Barang baru ditambahkan ke daftar pulang.');
+      }
     }
   }
 
@@ -80,10 +121,17 @@ class _PackingScreenState extends State<PackingScreen> {
     final d = _daftar;
     if (token == null || d == null) return;
     try {
-      final updated = await context.read<SessionController>().api.resetKemas(token, d.id);
+      final updated = await context.read<SessionController>().api.resetKemas(
+            token,
+            d.id,
+            mode: _modeKey,
+          );
       if (mounted) {
         setState(() => _daftar = updated);
-        showSnack(context, 'Semua centang sudah direset.');
+        showSnack(
+          context,
+          _isPulang ? 'Centang kemas pulang sudah direset.' : 'Centang kemas berangkat sudah direset.',
+        );
       }
     } catch (e) {
       if (mounted) showSnack(context, e.toString(), isError: true);
@@ -93,19 +141,24 @@ class _PackingScreenState extends State<PackingScreen> {
   void _openSuccess(DaftarBawaan d) {
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (_) => SuccessScreen(daftar: d)),
+      MaterialPageRoute(
+        builder: (_) => SuccessScreen(daftar: d, isPulang: _isPulang),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final d = _daftar;
-    final belum = d?.barang.where((b) => !b.sudahDikemas).toList() ?? [];
-    final sudah = d?.barang.where((b) => b.sudahDikemas).toList() ?? [];
+    final belum = d?.barang.where((b) => !_isItemChecked(b)).toList() ?? [];
+    final sudah = d?.barang.where(_isItemChecked).toList() ?? [];
+    final doneCount = d == null ? 0 : (_isPulang ? d.jumlahDikemasPulang : d.jumlahDikemas);
+    final progress = d == null ? 0.0 : (_isPulang ? d.progresDikemasPulang : d.progresDikemas);
+    final allDone = d != null && (_isPulang ? d.semuaDikemasPulang : d.semuaDikemas);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mengemas'),
+        title: Text(_isPulang ? 'Mengemas pulang' : 'Mengemas'),
         actions: [
           if (_me?.isPemilik == true && sudah.isNotEmpty)
             TextButton(
@@ -118,27 +171,58 @@ class _PackingScreenState extends State<PackingScreen> {
           ? const Center(child: CircularProgressIndicator())
           : Column(
               children: [
+                // Switcher mode Berangkat | Pulang
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: AppColors.bluePale,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _ModeTab(
+                            label: 'Berangkat',
+                            icon: LucideIcons.backpack,
+                            active: !_isPulang,
+                            onTap: () => setState(() => _mode = PackingMode.berangkat),
+                          ),
+                        ),
+                        Expanded(
+                          child: _ModeTab(
+                            label: 'Pulang',
+                            icon: LucideIcons.house,
+                            active: _isPulang,
+                            onTap: () => setState(() => _mode = PackingMode.pulang),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 Expanded(
                   child: RefreshIndicator(
                     onRefresh: _load,
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
                       children: [
-                        // Kartu progres biru tua "Sedikit lagi!" (Gambar 14)
+                        // Kartu progres
                         Container(
                           padding: const EdgeInsets.all(18),
                           decoration: BoxDecoration(
-                            color: AppColors.navy,
+                            color: _isPulang ? AppColors.navy : AppColors.navy,
                             borderRadius: BorderRadius.circular(AppRadius.card),
                           ),
                           child: Row(
                             children: [
                               ProgressRing(
-                                value: d.progresDikemas,
-                                label: '${d.jumlahDikemas}/${d.totalBarang}',
+                                value: progress,
+                                label: '$doneCount/${d.totalBarang}',
                                 size: 64,
                                 trackColor: Colors.white.withValues(alpha: 0.2),
-                                progressColor: AppColors.amber,
+                                progressColor: _isPulang ? AppColors.mint : AppColors.amber,
                                 textColor: Colors.white,
                               ),
                               const SizedBox(width: 16),
@@ -147,16 +231,22 @@ class _PackingScreenState extends State<PackingScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      d.semuaDikemas
-                                          ? 'Semua sudah masuk!'
+                                      allDone
+                                          ? (_isPulang
+                                              ? 'Semua siap dibawa pulang!'
+                                              : 'Semua sudah masuk!')
                                           : belum.length <= 3
                                               ? 'Sedikit lagi!'
-                                              : 'Yuk mulai mengemas',
+                                              : (_isPulang
+                                                  ? 'Cek barang sebelum pulang'
+                                                  : 'Yuk mulai mengemas'),
                                       style: AppText.title.copyWith(color: Colors.white),
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      'Ketuk barang saat masuk tas.',
+                                      _isPulang
+                                          ? 'Centang ulang barang berangkat & tambahkan barang baru yang dibeli.'
+                                          : 'Ketuk barang saat masuk tas.',
                                       style: AppText.caption.copyWith(
                                         color: Colors.white.withValues(alpha: 0.85),
                                       ),
@@ -167,11 +257,33 @@ class _PackingScreenState extends State<PackingScreen> {
                             ],
                           ),
                         ),
+                        // Tombol tambah barang baru (oleh-oleh / belanjaan) saat mode Pulang
+                        if (_isPulang) ...[
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: _addReturnItem,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(48),
+                              backgroundColor: AppColors.amberPale,
+                              foregroundColor: AppColors.navy,
+                              side: const BorderSide(color: AppColors.amber, width: 1.3),
+                              shape: const StadiumBorder(),
+                            ),
+                            icon: const Icon(LucideIcons.shoppingBag, size: 18),
+                            label: const Text(
+                              'Tambah barang baru (oleh-oleh / belanjaan)',
+                              style: AppText.label,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 18),
                         Row(
                           children: [
-                            const Expanded(
-                              child: Text('Belum masuk tas', style: AppText.subtitle),
+                            Expanded(
+                              child: Text(
+                                _isPulang ? 'Belum masuk tas (pulang)' : 'Belum masuk tas',
+                                style: AppText.subtitle,
+                              ),
                             ),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -197,8 +309,10 @@ class _PackingScreenState extends State<PackingScreen> {
                               color: AppColors.mint,
                               borderRadius: BorderRadius.circular(16),
                             ),
-                            child: const Text(
-                              'Tidak ada barang tersisa. Semua sudah aman di tas!',
+                            child: Text(
+                              _isPulang
+                                  ? 'Semua barang bawaan & belanjaan sudah aman masuk tas pulang!'
+                                  : 'Tidak ada barang tersisa. Semua sudah aman di tas!',
                               style: AppText.body,
                             ),
                           )
@@ -206,6 +320,7 @@ class _PackingScreenState extends State<PackingScreen> {
                           for (final b in belum) ...[
                             _PackItemTile(
                               barang: b,
+                              checked: false,
                               myToken: _me?.tokenAkses,
                               onTap: () => _toggleKemas(b),
                             ),
@@ -214,8 +329,11 @@ class _PackingScreenState extends State<PackingScreen> {
                         const SizedBox(height: 16),
                         Row(
                           children: [
-                            const Expanded(
-                              child: Text('Sudah di tas', style: AppText.subtitle),
+                            Expanded(
+                              child: Text(
+                                _isPulang ? 'Sudah masuk tas pulang' : 'Sudah di tas',
+                                style: AppText.subtitle,
+                              ),
                             ),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -237,6 +355,7 @@ class _PackingScreenState extends State<PackingScreen> {
                         for (final b in sudah) ...[
                           _PackItemTile(
                             barang: b,
+                            checked: true,
                             myToken: _me?.tokenAkses,
                             onTap: () => _toggleKemas(b),
                           ),
@@ -274,9 +393,9 @@ class _PackingScreenState extends State<PackingScreen> {
                   child: SafeArea(
                     top: false,
                     child: PrimaryButton(
-                      label: 'Selesai mengemas',
+                      label: _isPulang ? 'Selesai kemas pulang' : 'Selesai mengemas',
                       onPressed: () {
-                        if (d.semuaDikemas) {
+                        if (allDone) {
                           _openSuccess(d);
                         } else {
                           showSnack(
@@ -294,20 +413,63 @@ class _PackingScreenState extends State<PackingScreen> {
   }
 }
 
+class _ModeTab extends StatelessWidget {
+  const _ModeTab({
+    required this.label,
+    required this.icon,
+    required this.active,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(99),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: active ? AppColors.navy : Colors.transparent,
+          borderRadius: BorderRadius.circular(99),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 16, color: active ? Colors.white : AppColors.navy),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: AppText.label.copyWith(
+                color: active ? Colors.white : AppColors.navy,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _PackItemTile extends StatelessWidget {
   const _PackItemTile({
     required this.barang,
+    required this.checked,
     required this.myToken,
     required this.onTap,
   });
 
   final Barang barang;
+  final bool checked;
   final String? myToken;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final checked = barang.sudahDikemas;
     final pembawa = barang.pembawa;
     final carrierText = pembawa == null
         ? 'belum ada pembawa'

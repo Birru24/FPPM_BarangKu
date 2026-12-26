@@ -479,10 +479,16 @@ class _DaftarDetailScreenState extends State<DaftarDetailScreen> {
                                 onPressed: d.barang.isEmpty
                                     ? null
                                     : () async {
+                                        final mode = d.semuaDikemas
+                                            ? PackingMode.pulang
+                                            : PackingMode.berangkat;
                                         await Navigator.push(
                                           context,
                                           MaterialPageRoute(
-                                            builder: (_) => PackingScreen(daftarId: d.id),
+                                            builder: (_) => PackingScreen(
+                                              daftarId: d.id,
+                                              initialMode: mode,
+                                            ),
                                           ),
                                         );
                                         if (mounted) _load(silent: true);
@@ -490,7 +496,9 @@ class _DaftarDetailScreenState extends State<DaftarDetailScreen> {
                                 style: ElevatedButton.styleFrom(
                                   minimumSize: const Size.fromHeight(50),
                                 ),
-                                child: const Text('Mulai mengemas'),
+                                child: Text(
+                                  d.semuaDikemas ? 'Kemas untuk pulang' : 'Mulai mengemas',
+                                ),
                               ),
                             ),
                           ],

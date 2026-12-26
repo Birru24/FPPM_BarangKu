@@ -2,7 +2,9 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const { execFile } = require('child_process');
 const bcrypt = require('bcryptjs');
 const multer = require('multer');
 
@@ -152,6 +154,7 @@ function serializeBarang(row) {
     keterangan: row.keterangan || null,
     foto: row.foto_barang || null,
     sudahDikemas: Boolean(row.sudah_dikemas),
+    sudahDikemasPulang: Boolean(row.sudah_dikemas_pulang),
     diubah: formatIso(row.tanggal_diubah),
     pembawa: row.nama_pembawa
       ? {
@@ -185,7 +188,7 @@ async function hydrateDaftarByIds(pool, daftarIds) {
     `),
     pool.request().query(`
       SELECT b.id_barang, b.id_daftar, b.nama_barang, b.jumlah, b.kategori,
-             b.keterangan, b.foto_barang, b.sudah_dikemas, b.tanggal_diubah,
+             b.keterangan, b.foto_barang, b.sudah_dikemas, b.sudah_dikemas_pulang, b.tanggal_diubah,
              p.nama_pembawa, p.token_pembawa, p.tanggal_dipilih
       FROM dbo.barang b
       LEFT JOIN dbo.pembawa p ON p.id_barang = b.id_barang
@@ -917,6 +920,7 @@ app.post('/api/daftar/:id/barang', upload.single('foto'), async (req, res, next)
     const kategori = String(req.body.kategori || 'Perlengkapan').trim();
     const keterangan = req.body.keterangan ? String(req.body.keterangan).trim() : null;
     const foto = req.file ? req.file.filename : (req.body.foto || null);
+    const dariModePulang = req.body.dariModePulang === 'true' || req.body.dariModePulang === true;
 
     if (!nama) return res.status(400).json({ error: 'Nama barang wajib diisi.' });
 
@@ -928,10 +932,11 @@ app.post('/api/daftar/:id/barang', upload.single('foto'), async (req, res, next)
       .input('kategori', sql.NVarChar(30), kategori)
       .input('ket', sql.NVarChar(sql.MAX), keterangan)
       .input('foto', sql.NVarChar(255), foto)
+      .input('dikemas', sql.Bit, dariModePulang ? 1 : 0)
       .query(`
-        INSERT INTO dbo.barang (id_daftar, nama_barang, jumlah, kategori, keterangan, foto_barang)
+        INSERT INTO dbo.barang (id_daftar, nama_barang, jumlah, kategori, keterangan, foto_barang, sudah_dikemas, sudah_dikemas_pulang)
         OUTPUT INSERTED.*
-        VALUES (@id_daftar, @nama, @jumlah, @kategori, @ket, @foto)
+        VALUES (@id_daftar, @nama, @jumlah, @kategori, @ket, @foto, @dikemas, 0)
       `);
 
     res.status(201).json({ barang: serializeBarang(inserted.recordset[0]) });
@@ -1127,11 +1132,14 @@ app.patch('/api/barang/:id/kemas', async (req, res, next) => {
     const barangId = Number(req.params.id);
     if (!Number.isInteger(barangId)) return res.status(400).json({ error: 'ID barang tidak valid.' });
 
+    const mode = String(req.body.mode || 'berangkat').toLowerCase() === 'pulang' ? 'pulang' : 'berangkat';
+    const col = mode === 'pulang' ? 'sudah_dikemas_pulang' : 'sudah_dikemas';
+
     const pool = await getPool();
     const existingRes = await pool
       .request()
       .input('id', sql.Int, barangId)
-      .query('SELECT id_daftar, sudah_dikemas FROM dbo.barang WHERE id_barang = @id');
+      .query('SELECT id_daftar, sudah_dikemas, sudah_dikemas_pulang FROM dbo.barang WHERE id_barang = @id');
     if (existingRes.recordset.length === 0) {
       return res.status(404).json({ error: 'Barang tidak ditemukan.' });
     }
@@ -1141,7 +1149,8 @@ app.patch('/api/barang/:id/kemas', async (req, res, next) => {
     const member = await getMemberForDaftar(pool, cur.id_daftar, actor);
     if (!member) return res.status(403).json({ error: 'Kamu bukan anggota daftar ini.' });
 
-    const nextVal = req.body.sudahDikemas !== undefined ? Boolean(req.body.sudahDikemas) : !Boolean(cur.sudah_dikemas);
+    const currentVal = mode === 'pulang' ? Boolean(cur.sudah_dikemas_pulang) : Boolean(cur.sudah_dikemas);
+    const nextVal = req.body.sudahDikemas !== undefined ? Boolean(req.body.sudahDikemas) : !currentVal;
 
     await pool
       .request()
@@ -1149,7 +1158,7 @@ app.patch('/api/barang/:id/kemas', async (req, res, next) => {
       .input('val', sql.Bit, nextVal ? 1 : 0)
       .query(`
         UPDATE dbo.barang
-        SET sudah_dikemas = @val, tanggal_diubah = SYSDATETIME()
+        SET ${col} = @val, tanggal_diubah = SYSDATETIME()
         WHERE id_barang = @id
       `);
 
@@ -1174,6 +1183,9 @@ app.post('/api/daftar/:id/reset-kemas', requireUser, async (req, res, next) => {
     const daftarId = Number(req.params.id);
     if (!Number.isInteger(daftarId)) return res.status(400).json({ error: 'ID daftar tidak valid.' });
 
+    const mode = String(req.body.mode || 'berangkat').toLowerCase() === 'pulang' ? 'pulang' : 'berangkat';
+    const col = mode === 'pulang' ? 'sudah_dikemas_pulang' : 'sudah_dikemas';
+
     const pool = await getPool();
     const member = await getMemberForDaftar(pool, daftarId, { user: req.user, guestMember: null });
     if (!member || member.peran !== 'pemilik') {
@@ -1183,7 +1195,7 @@ app.post('/api/daftar/:id/reset-kemas', requireUser, async (req, res, next) => {
     await pool
       .request()
       .input('id', sql.Int, daftarId)
-      .query('UPDATE dbo.barang SET sudah_dikemas = 0, tanggal_diubah = SYSDATETIME() WHERE id_daftar = @id');
+      .query(`UPDATE dbo.barang SET ${col} = 0, tanggal_diubah = SYSDATETIME() WHERE id_daftar = @id`);
 
     const [updated] = await hydrateDaftarByIds(pool, [daftarId]);
     res.json({ daftar: updated });
@@ -1385,6 +1397,41 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: err.message || 'Terjadi kesalahan pada server.' });
 });
 
+function getLanIps() {
+  const ips = [];
+  const nets = os.networkInterfaces();
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] || []) {
+      if (net.family === 'IPv4' && !net.internal && !net.address.startsWith('169.254.')) {
+        ips.push({ name, address: net.address });
+      }
+    }
+  }
+  return ips;
+}
+
+function findAdbPath() {
+  const localAppData = process.env.LOCALAPPDATA;
+  if (localAppData) {
+    const candidate = path.join(localAppData, 'Android', 'Sdk', 'platform-tools', 'adb.exe');
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return 'adb';
+}
+
+function ensureAdbReverse() {
+  const adb = findAdbPath();
+  execFile(adb, ['reverse', `tcp:${PORT}`, `tcp:${PORT}`], { windowsHide: true }, () => {
+    // Abaikan jika tidak ada HP USB tersambung; akan dicoba lagi secara berkala.
+  });
+}
+
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`BarangKu API berjalan di http://localhost:${PORT} (DB: SQL Server ${process.env.DB_SERVER || '.\\SQLEXPRESS'})`);
+  console.log(`BarangKu API berjalan di http://127.0.0.1:${PORT} (DB: SQL Server ${process.env.DB_SERVER || '.\\SQLEXPRESS'})`);
+  const lans = getLanIps();
+  for (const l of lans) {
+    console.log(`  LAN (${l.name}): http://${l.address}:${PORT}`);
+  }
+  ensureAdbReverse();
+  setInterval(ensureAdbReverse, 10000);
 });

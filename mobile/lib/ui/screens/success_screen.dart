@@ -7,13 +7,18 @@ import '../../data/models.dart';
 import '../../services/session_controller.dart';
 import '../widgets/bako_mascot.dart';
 import '../widgets/common_widgets.dart';
+import 'packing_screen.dart';
 
-/// Layar 12: Tas sudah siap (sesuai Gambar 15 & Figma 14/68 Tas siap).
-/// Dilengkapi tombol "Ingatkan aku sebelum pulang" dan "Arsipkan jadi template".
+/// Layar 12: Tas sudah siap — mendukung selesai mengemas Berangkat maupun Pulang.
 class SuccessScreen extends StatefulWidget {
-  const SuccessScreen({super.key, required this.daftar});
+  const SuccessScreen({
+    super.key,
+    required this.daftar,
+    this.isPulang = false,
+  });
 
   final DaftarBawaan daftar;
+  final bool isPulang;
 
   @override
   State<SuccessScreen> createState() => _SuccessScreenState();
@@ -94,10 +99,15 @@ class _SuccessScreenState extends State<SuccessScreen> {
                 child: const BakoMascot(size: 126, mood: BakoMood.happy),
               ),
               const SizedBox(height: 24),
-              const Text('Tas sudah siap!', style: AppText.display),
+              Text(
+                widget.isPulang ? 'Siap pulang!' : 'Tas sudah siap!',
+                style: AppText.display,
+              ),
               const SizedBox(height: 10),
               Text(
-                '${widget.daftar.totalBarang} barang aman di tas.\nBako ingatkan lagi sebelum kamu pulang dari ${widget.daftar.judul}.',
+                widget.isPulang
+                    ? '${widget.daftar.totalBarang} barang aman di tas untuk dibawa pulang.\nHati-hati di jalan pulang dari ${widget.daftar.judul}!'
+                    : '${widget.daftar.totalBarang} barang aman di tas.\nBako ingatkan lagi sebelum kamu pulang dari ${widget.daftar.judul}.',
                 textAlign: TextAlign.center,
                 style: AppText.body,
               ),
@@ -111,7 +121,7 @@ class _SuccessScreenState extends State<SuccessScreen> {
                 ],
               ),
               const Spacer(),
-              if (session.isLoggedIn) ...[
+              if (!widget.isPulang && session.isLoggedIn) ...[
                 PrimaryButton(
                   label: _reminded
                       ? 'Pengingat pulang aktif'
@@ -123,6 +133,24 @@ class _SuccessScreenState extends State<SuccessScreen> {
                   onPressed: _reminded ? null : _setReturnReminder,
                 ),
                 const SizedBox(height: 10),
+                PrimaryButton(
+                  label: 'Kemas untuk pulang',
+                  icon: LucideIcons.house,
+                  backgroundColor: Colors.white,
+                  foregroundColor: AppColors.navy,
+                  onPressed: () {
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => PackingScreen(
+                          daftarId: widget.daftar.id,
+                          initialMode: PackingMode.pulang,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 10),
               ],
               if (isOwner) ...[
                 PrimaryButton(
@@ -130,8 +158,8 @@ class _SuccessScreenState extends State<SuccessScreen> {
                       ? 'Sudah disimpan di Template'
                       : 'Arsipkan jadi template',
                   icon: _archived ? LucideIcons.check : LucideIcons.layers,
-                  backgroundColor: AppColors.amber,
-                  foregroundColor: AppColors.navy,
+                  backgroundColor: widget.isPulang ? AppColors.navy : AppColors.amber,
+                  foregroundColor: widget.isPulang ? Colors.white : AppColors.navy,
                   loading: _busy,
                   onPressed: _archived ? null : _archiveAsTemplate,
                 ),

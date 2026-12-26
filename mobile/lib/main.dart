@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
+import 'core/app_config.dart';
 import 'core/app_theme.dart';
 import 'services/app_link_service.dart';
 import 'services/session_controller.dart';
@@ -12,6 +13,7 @@ import 'ui/screens/login_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppConfig.init();
   await initializeDateFormatting('id_ID');
   runApp(const BarangKuApp());
 }

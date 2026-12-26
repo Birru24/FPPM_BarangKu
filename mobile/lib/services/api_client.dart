@@ -49,16 +49,46 @@ class ApiClient {
     return data;
   }
 
+  Future<bool> _tryDiscoverServer() async {
+    for (final base in AppConfig.candidateUrls) {
+      try {
+        final res = await _client
+            .get(Uri.parse('$base/api/health'))
+            .timeout(const Duration(seconds: 2));
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          AppConfig.setActiveBaseUrl(base);
+          return true;
+        }
+      } catch (_) {
+        // Coba kandidat berikutnya
+      }
+    }
+    return false;
+  }
+
   Future<Map<String, dynamic>> _send(Future<http.Response> Function() call) async {
     try {
-      final res = await call().timeout(const Duration(seconds: 12));
+      final res = await call().timeout(const Duration(seconds: 8));
       return _decode(res);
     } on ApiException {
       rethrow;
-    } on http.ClientException {
-      throw const ApiException('Tidak dapat terhubung ke server. Pastikan API backend berjalan.');
-    } catch (e) {
-      throw ApiException('Koneksi bermasalah: $e');
+    } catch (_) {
+      // Koneksi gagal: coba cari otomatis jalur server lain (USB / Wi-Fi LAN / Emulator)
+      final found = await _tryDiscoverServer();
+      if (found) {
+        try {
+          final retryRes = await call().timeout(const Duration(seconds: 10));
+          return _decode(retryRes);
+        } on ApiException {
+          rethrow;
+        } catch (e) {
+          throw ApiException('Koneksi ke ${AppConfig.normalizedBase} gagal: $e');
+        }
+      }
+      throw ApiException(
+        'Tidak dapat terhubung ke server (${AppConfig.normalizedBase}). '
+        'Pastikan "node src\\server.js" berjalan, atau atur IP server lewat ikon Server di layar Masuk.',
+      );
     }
   }
 
@@ -210,10 +240,15 @@ class ApiClient {
     await _send(() => _client.delete(_uri('/api/daftar/$daftarId'), headers: _headers(token)));
   }
 
-  Future<DaftarBawaan> resetKemas(String token, int daftarId) async {
+  Future<DaftarBawaan> resetKemas(
+    String token,
+    int daftarId, {
+    String mode = 'berangkat',
+  }) async {
     final data = await _send(() => _client.post(
           _uri('/api/daftar/$daftarId/reset-kemas'),
           headers: _headers(token),
+          body: jsonEncode({'mode': mode}),
         ));
     return DaftarBawaan.fromJson(data['daftar'] as Map<String, dynamic>);
   }
@@ -309,12 +344,14 @@ class ApiClient {
     String? keterangan,
     Uint8List? photoBytes,
     String? photoFilename,
+    bool dariModePulang = false,
   }) async {
     final req = http.MultipartRequest('POST', _uri('/api/daftar/$daftarId/barang'));
     req.headers.addAll(_headers(token, json: false));
     req.fields['nama'] = nama;
     req.fields['jumlah'] = jumlah.toString();
     req.fields['kategori'] = kategori;
+    if (dariModePulang) req.fields['dariModePulang'] = 'true';
     if (keterangan != null && keterangan.trim().isNotEmpty) {
       req.fields['keterangan'] = keterangan.trim();
     }
@@ -388,11 +425,18 @@ class ApiClient {
     return Barang.fromJson(data['barang'] as Map<String, dynamic>);
   }
 
-  Future<Barang> toggleKemas(String token, int barangId, {bool? sudahDikemas}) async {
+  Future<Barang> toggleKemas(
+    String token,
+    int barangId, {
+    bool? sudahDikemas,
+    String mode = 'berangkat',
+  }) async {
+    final body = <String, dynamic>{'mode': mode};
+    if (sudahDikemas != null) body['sudahDikemas'] = sudahDikemas;
     final data = await _send(() => _client.patch(
           _uri('/api/barang/$barangId/kemas'),
           headers: _headers(token),
-          body: jsonEncode(sudahDikemas == null ? {} : {'sudahDikemas': sudahDikemas}),
+          body: jsonEncode(body),
         ));
     return Barang.fromJson(data['barang'] as Map<String, dynamic>);
   }

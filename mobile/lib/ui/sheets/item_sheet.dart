@@ -18,6 +18,7 @@ Future<bool?> showItemSheet(
   required String daftarJudul,
   required String authToken,
   Barang? existing,
+  bool dariModePulang = false,
 }) {
   return showModalBottomSheet<bool>(
     context: context,
@@ -31,6 +32,7 @@ Future<bool?> showItemSheet(
       daftarJudul: daftarJudul,
       authToken: authToken,
       existing: existing,
+      dariModePulang: dariModePulang,
     ),
   );
 }
@@ -41,12 +43,14 @@ class _ItemSheetBody extends StatefulWidget {
     required this.daftarJudul,
     required this.authToken,
     this.existing,
+    this.dariModePulang = false,
   });
 
   final int daftarId;
   final String daftarJudul;
   final String authToken;
   final Barang? existing;
+  final bool dariModePulang;
 
   @override
   State<_ItemSheetBody> createState() => _ItemSheetBodyState();
@@ -181,6 +185,7 @@ class _ItemSheetBodyState extends State<_ItemSheetBody> {
           keterangan: _ketCtrl.text.trim(),
           photoBytes: _photoBytes,
           photoFilename: _photoFilename,
+          dariModePulang: widget.dariModePulang,
         );
       }
       if (mounted) Navigator.pop(context, true);
@@ -251,8 +256,20 @@ class _ItemSheetBodyState extends State<_ItemSheetBody> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(_isEdit ? 'Ubah barang' : 'Tambah barang', style: AppText.title),
-                        Text('ke ${widget.daftarJudul}', style: AppText.caption),
+                        Text(
+                          _isEdit
+                              ? 'Ubah barang'
+                              : widget.dariModePulang
+                                  ? 'Tambah barang baru'
+                                  : 'Tambah barang',
+                          style: AppText.title,
+                        ),
+                        Text(
+                          widget.dariModePulang
+                              ? 'Untuk dibawa pulang · ${widget.daftarJudul}'
+                              : 'ke ${widget.daftarJudul}',
+                          style: AppText.caption,
+                        ),
                       ],
                     ),
                   ),

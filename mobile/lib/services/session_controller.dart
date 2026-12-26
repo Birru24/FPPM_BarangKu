@@ -104,13 +104,16 @@ class SessionController extends ChangeNotifier {
     if (token == null) return;
     final profileFuture = api.getProfile(token!);
     final listFuture = api.getDaftarList(token!);
+    final archiveFuture = api.getDaftarList(token!, archived: true);
     final notifFuture = api.getNotifications(token!);
     final profile = await profileFuture;
     final lists = await listFuture;
+    final archived = await archiveFuture;
     final notif = await notifFuture;
     currentUser = profile.user;
     stats = profile.stats;
     daftarList = lists;
+    archivedList = archived;
     notifications = notif.items;
     unreadNotifCount = notif.unreadCount;
     notifyListeners();

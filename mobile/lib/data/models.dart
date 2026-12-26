@@ -122,6 +122,7 @@ class Barang {
     required this.jumlah,
     required this.kategori,
     required this.sudahDikemas,
+    this.sudahDikemasPulang = false,
     required this.diubah,
     this.keterangan,
     this.foto,
@@ -136,6 +137,7 @@ class Barang {
   final String? keterangan;
   final String? foto;
   final bool sudahDikemas;
+  final bool sudahDikemasPulang;
   final DateTime diubah;
   final Pembawa? pembawa;
 
@@ -148,6 +150,7 @@ class Barang {
         keterangan: json['keterangan'] as String?,
         foto: json['foto'] as String?,
         sudahDikemas: json['sudahDikemas'] as bool? ?? false,
+        sudahDikemasPulang: json['sudahDikemasPulang'] as bool? ?? false,
         diubah: DateTime.parse(json['diubah'] as String),
         pembawa: json['pembawa'] == null
             ? null
@@ -186,11 +189,14 @@ class DaftarBawaan {
   int get jumlahDibawa => barang.where((e) => e.pembawa != null).length;
   int get jumlahBelumDibawa => totalBarang - jumlahDibawa;
   int get jumlahDikemas => barang.where((e) => e.sudahDikemas).length;
+  int get jumlahDikemasPulang => barang.where((e) => e.sudahDikemasPulang).length;
   int get jumlahAnggota => anggota.length;
   bool get semuaDikemas => totalBarang > 0 && jumlahDikemas == totalBarang;
+  bool get semuaDikemasPulang => totalBarang > 0 && jumlahDikemasPulang == totalBarang;
 
   double get progresDibawa => totalBarang == 0 ? 0 : jumlahDibawa / totalBarang;
   double get progresDikemas => totalBarang == 0 ? 0 : jumlahDikemas / totalBarang;
+  double get progresDikemasPulang => totalBarang == 0 ? 0 : jumlahDikemasPulang / totalBarang;
 
   Anggota? get pemilik {
     for (final a in anggota) {

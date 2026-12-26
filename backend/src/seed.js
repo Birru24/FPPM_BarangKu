@@ -122,17 +122,17 @@ async function seed({ reset = false } = {}) {
   }
 
   const diengItems = [
-    { nama: 'Tenda dome', jumlah: 2, kategori: 'Perlengkapan', ket: 'Kapasitas 4 orang', foto: 'demo/tenda_dome.jpg', dikemas: 1, pembawa: { nama: 'Rina', token: tokRinaDieng } },
-    { nama: 'Gas portable', jumlah: 2, kategori: 'Perlengkapan', ket: '2 tabung penuh', foto: 'demo/gas_portable.jpg', dikemas: 0, pembawa: null },
-    { nama: 'Sleeping bag', jumlah: 4, kategori: 'Perlengkapan', ket: 'Untuk suhu dingin Dieng', foto: 'demo/sleeping_bag.jpg', dikemas: 1, pembawa: { nama: 'Angkasa', token: tokAfafaDieng } },
-    { nama: 'Kompor portable', jumlah: 1, kategori: 'Perlengkapan', ket: 'Cek pemantik sebelum berangkat', foto: 'demo/kompor_portable.jpg', dikemas: 1, pembawa: { nama: 'Dimas', token: tokDimasDieng } },
+    { nama: 'Tenda dome', jumlah: 2, kategori: 'Perlengkapan', ket: 'Kapasitas 4 orang', foto: 'demo/tenda.png', dikemas: 1, pembawa: { nama: 'Rina', token: tokRinaDieng } },
+    { nama: 'Gas portable', jumlah: 2, kategori: 'Perlengkapan', ket: '2 tabung penuh', foto: 'demo/gas_portable.png', dikemas: 0, pembawa: null },
+    { nama: 'Sleeping bag', jumlah: 4, kategori: 'Perlengkapan', ket: 'Untuk suhu dingin Dieng', foto: 'demo/sleeping_bag.png', dikemas: 1, pembawa: { nama: 'Angkasa', token: tokAfafaDieng } },
+    { nama: 'Kompor portable', jumlah: 1, kategori: 'Perlengkapan', ket: 'Cek pemantik sebelum berangkat', foto: 'demo/kompor.png', dikemas: 1, pembawa: { nama: 'Dimas', token: tokDimasDieng } },
     { nama: 'Matras gulung', jumlah: 2, kategori: 'Perlengkapan', ket: null, foto: null, dikemas: 1, pembawa: { nama: 'Rina', token: tokRinaDieng } },
     { nama: 'Nesting set', jumlah: 1, kategori: 'Perlengkapan', ket: 'Panci + gelas lipat', foto: null, dikemas: 1, pembawa: { nama: 'Dimas', token: tokDimasDieng } },
-    { nama: 'Power bank', jumlah: 1, kategori: 'Elektronik', ket: '20.000 mAh penuh', foto: 'demo/power_bank.jpg', dikemas: 0, pembawa: { nama: 'Angkasa', token: tokAfafaDieng } },
-    { nama: 'Senter', jumlah: 1, kategori: 'Elektronik', ket: 'Pakai baterai AA', foto: 'demo/senter.jpg', dikemas: 0, pembawa: null },
+    { nama: 'Power bank', jumlah: 1, kategori: 'Elektronik', ket: '20.000 mAh penuh', foto: 'demo/power_bank.png', dikemas: 0, pembawa: { nama: 'Angkasa', token: tokAfafaDieng } },
+    { nama: 'Senter', jumlah: 1, kategori: 'Elektronik', ket: 'Pakai baterai AA', foto: 'demo/senter.png', dikemas: 0, pembawa: null },
     { nama: 'Jaket gunung', jumlah: 2, kategori: 'Pakaian', ket: 'Tahan angin & gerimis', foto: null, dikemas: 1, pembawa: { nama: 'Angkasa', token: tokAfafaDieng } },
     { nama: 'Kaos kaki tebal', jumlah: 3, kategori: 'Pakaian', ket: null, foto: null, dikemas: 1, pembawa: { nama: 'Angkasa', token: tokAfafaDieng } },
-    { nama: 'Kotak P3K', jumlah: 1, kategori: 'Kesehatan', ket: 'Plester, antiseptik, obat masuk angin', foto: 'demo/kotak_p3k.jpg', dikemas: 1, pembawa: null },
+    { nama: 'Kotak P3K', jumlah: 1, kategori: 'Kesehatan', ket: 'Plester, antiseptik, obat masuk angin', foto: 'demo/p3k.png', dikemas: 1, pembawa: null },
     { nama: 'Minyak kayu putih', jumlah: 1, kategori: 'Kesehatan', ket: null, foto: null, dikemas: 1, pembawa: { nama: 'Jo', token: tokJoDieng } },
   ];
 
@@ -308,12 +308,12 @@ async function seed({ reset = false } = {}) {
     `);
 
   const pantaiItems = [
-    { nama: 'Sunblock SPF 50', jumlah: 1, kategori: 'Kesehatan' },
-    { nama: 'Baju renang & ganti', jumlah: 3, kategori: 'Pakaian' },
-    { nama: 'Handuk microfiber', jumlah: 1, kategori: 'Perlengkapan' },
-    { nama: 'Sandal jepit', jumlah: 1, kategori: 'Pakaian' },
-    { nama: 'Dry bag tahan air', jumlah: 1, kategori: 'Perlengkapan' },
-    { nama: 'Power bank', jumlah: 1, kategori: 'Elektronik' },
+    { nama: 'Sunblock SPF 50', jumlah: 1, kategori: 'Kesehatan', foto: null },
+    { nama: 'Baju renang & ganti', jumlah: 3, kategori: 'Pakaian', foto: null },
+    { nama: 'Handuk microfiber', jumlah: 1, kategori: 'Perlengkapan', foto: null },
+    { nama: 'Sandal jepit', jumlah: 1, kategori: 'Pakaian', foto: null },
+    { nama: 'Dry bag tahan air', jumlah: 1, kategori: 'Perlengkapan', foto: null },
+    { nama: 'Power bank', jumlah: 1, kategori: 'Elektronik', foto: 'demo/power_bank.png' },
   ];
   for (const item of pantaiItems) {
     await pool
@@ -322,9 +322,10 @@ async function seed({ reset = false } = {}) {
       .input('nama', sql.NVarChar(100), item.nama)
       .input('jumlah', sql.Int, item.jumlah)
       .input('kategori', sql.NVarChar(30), item.kategori)
+      .input('foto', sql.NVarChar(255), item.foto)
       .query(`
-        INSERT INTO dbo.barang (id_daftar, nama_barang, jumlah, kategori, sudah_dikemas)
-        VALUES (@id_daftar, @nama, @jumlah, @kategori, 1)
+        INSERT INTO dbo.barang (id_daftar, nama_barang, jumlah, kategori, foto_barang, sudah_dikemas, sudah_dikemas_pulang)
+        VALUES (@id_daftar, @nama, @jumlah, @kategori, @foto, 1, 1)
       `);
   }
 
