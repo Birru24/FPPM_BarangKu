@@ -125,13 +125,21 @@ class _HomeScreenState extends State<HomeScreen> {
               child: const Icon(LucideIcons.plus, size: 26),
             ),
       body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: _refresh,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
-            children: [
-              // Header sapaan + tanggal + avatar profil
-              Row(
+        child: Column(
+          children: [
+            // Sticky Top Bar (tidak ikut di-scroll)
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+              decoration: BoxDecoration(
+                color: AppColors.cream,
+                border: Border(
+                  bottom: BorderSide(
+                    color: AppColors.border.withValues(alpha: 0.35),
+                    width: 1,
+                  ),
+                ),
+              ),
+              child: Row(
                 children: [
                   const BakoMascot(size: 36, mood: BakoMood.smile),
                   const SizedBox(width: 10),
@@ -205,30 +213,40 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
-              if (isEmpty)
-                _EmptyHomeContent(
-                  onCreate: _openCreateDaftar,
-                  onJoinCode: _openJoinCodeDialog,
-                )
-              else
-                _FilledHomeContent(
-                  user: user,
-                  lists: lists,
-                  archivedFinished: archivedFinished,
-                  onOpenDetail: _openDetail,
-                  onOpenPacking: _openPacking,
-                  onCreate: _openCreateDaftar,
-                  onOpenTemplates: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const ArchiveTemplateScreen()),
-                    );
-                    if (mounted) _refresh();
-                  },
+            ),
+            // Konten utama yang bisa di-scroll
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _refresh,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
+                  children: [
+                    if (isEmpty)
+                      _EmptyHomeContent(
+                        onCreate: _openCreateDaftar,
+                        onJoinCode: _openJoinCodeDialog,
+                      )
+                    else
+                      _FilledHomeContent(
+                        user: user,
+                        lists: lists,
+                        archivedFinished: archivedFinished,
+                        onOpenDetail: _openDetail,
+                        onOpenPacking: _openPacking,
+                        onCreate: _openCreateDaftar,
+                        onOpenTemplates: () async {
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const ArchiveTemplateScreen()),
+                          );
+                          if (mounted) _refresh();
+                        },
+                      ),
+                  ],
                 ),
-            ],
-          ),
+              ),
+            ),
+          ],
         ),
       ),
     );
