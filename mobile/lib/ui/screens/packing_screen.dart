@@ -10,6 +10,7 @@ import '../../services/session_controller.dart';
 import '../sheets/item_sheet.dart';
 import '../widgets/bako_mascot.dart';
 import '../widgets/common_widgets.dart';
+import 'daftar_detail_screen.dart';
 import 'success_screen.dart';
 
 enum PackingMode { berangkat, pulang }
@@ -159,6 +160,11 @@ class _PackingScreenState extends State<PackingScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Kembali ke beranda',
+          icon: const Icon(LucideIcons.arrowLeft),
+          onPressed: () => Navigator.popUntil(context, (r) => r.isFirst),
+        ),
         title: Text(_isPulang ? 'Mengemas pulang' : 'Mengemas'),
         actions: [
           if (_me?.isPemilik == true && sudah.isNotEmpty)
@@ -406,22 +412,59 @@ class _PackingScreenState extends State<PackingScreen> {
                     ),
                   ),
                 ),
-                Padding(
+                Container(
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
+                  decoration: BoxDecoration(
+                    color: AppColors.cream,
+                    border: Border(
+                      top: BorderSide(color: AppColors.border.withValues(alpha: 0.5)),
+                    ),
+                  ),
                   child: SafeArea(
                     top: false,
-                    child: PrimaryButton(
-                      label: _isPulang ? 'Selesai kemas pulang' : 'Selesai mengemas',
-                      onPressed: () {
-                        if (allDone) {
-                          _openSuccess(d);
-                        } else {
-                          showSnack(
-                            context,
-                            'Masih ada ${belum.length} barang yang belum masuk tas.',
-                          );
-                        }
-                      },
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              Navigator.pushReplacement(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => DaftarDetailScreen(daftarId: d.id),
+                                ),
+                              );
+                            },
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(50),
+                              backgroundColor: AppColors.bluePale,
+                              foregroundColor: AppColors.navy,
+                              side: BorderSide.none,
+                              shape: const StadiumBorder(),
+                            ),
+                            icon: const Icon(LucideIcons.list, size: 17),
+                            label: const Text('List barang', style: AppText.label),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 3,
+                          child: PrimaryButton(
+                            height: 50,
+                            label: _isPulang ? 'Selesai pulang' : 'Selesai mengemas',
+                            onPressed: () {
+                              if (allDone) {
+                                _openSuccess(d);
+                              } else {
+                                showSnack(
+                                  context,
+                                  'Masih ada ${belum.length} barang yang belum masuk tas.',
+                                );
+                              }
+                            },
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
