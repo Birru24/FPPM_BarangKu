@@ -11,6 +11,7 @@ class SessionController extends ChangeNotifier {
 
   static const _keyToken = 'barangku_token_sesi';
   static const _keyGuestTokens = 'barangku_guest_tokens';
+  static const _keyStartedPacking = 'barangku_started_packing_ids';
 
   final ApiClient api;
 
@@ -24,6 +25,7 @@ class SessionController extends ChangeNotifier {
   List<AppNotification> notifications = [];
   int unreadNotifCount = 0;
   Map<int, String> guestTokens = {};
+  Set<int> startedPackingIds = {};
 
   bool get isLoggedIn => token != null && currentUser != null;
 
@@ -36,6 +38,10 @@ class SessionController extends ChangeNotifier {
         final decoded = jsonDecode(rawGuests) as Map<String, dynamic>;
         guestTokens = decoded.map((k, v) => MapEntry(int.parse(k), v as String));
       } catch (_) {}
+    }
+    final rawStarted = prefs.getStringList(_keyStartedPacking);
+    if (rawStarted != null) {
+      startedPackingIds = rawStarted.map(int.tryParse).whereType<int>().toSet();
     }
 
     if (token != null) {
@@ -165,4 +171,17 @@ class SessionController extends ChangeNotifier {
   }
 
   String? tokenForDaftar(int daftarId) => token ?? guestTokens[daftarId];
+
+  bool hasStartedPacking(int daftarId) => startedPackingIds.contains(daftarId);
+
+  Future<void> markPackingStarted(int daftarId) async {
+    if (startedPackingIds.contains(daftarId)) return;
+    startedPackingIds.add(daftarId);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      _keyStartedPacking,
+      startedPackingIds.map((e) => e.toString()).toList(),
+    );
+    notifyListeners();
+  }
 }

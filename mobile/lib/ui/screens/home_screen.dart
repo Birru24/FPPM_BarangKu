@@ -251,6 +251,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         user: user,
                         lists: lists,
                         archivedFinished: archivedFinished,
+                        startedPackingIds: session.startedPackingIds,
                         onOpenDetail: _openDetail,
                         onOpenPacking: _openPacking,
                         onCreate: _openCreateDaftar,
@@ -352,6 +353,7 @@ class _FilledHomeContent extends StatelessWidget {
     required this.user,
     required this.lists,
     required this.archivedFinished,
+    required this.startedPackingIds,
     required this.onOpenDetail,
     required this.onOpenPacking,
     required this.onCreate,
@@ -361,6 +363,7 @@ class _FilledHomeContent extends StatelessWidget {
   final AppUser user;
   final List<DaftarBawaan> lists;
   final List<DaftarBawaan> archivedFinished;
+  final Set<int> startedPackingIds;
   final void Function(int id, {bool openAddItem}) onOpenDetail;
   final void Function(DaftarBawaan d, {PackingMode mode}) onOpenPacking;
   final VoidCallback onCreate;
@@ -428,11 +431,55 @@ class _FilledHomeContent extends StatelessWidget {
     final primary = _pickHeroTrip();
     final primaryIsOngoingReturn =
         primary != null && _isOngoingToday(primary) && primary.semuaDikemas;
+    final primaryInPackingStage = primary != null &&
+        primary.totalBarang > 0 &&
+        !primaryIsOngoingReturn &&
+        (primary.jumlahDikemas > 0 || startedPackingIds.contains(primary.id));
     // Daftar lain = perjalanan mendatang lainnya + arsip perjalanan yang sudah selesai pulang
     final upcomingOthers = primary == null
         ? lists
         : lists.where((d) => d.id != primary.id).toList();
     final others = [...upcomingOthers, ...archivedFinished];
+
+    final String heroSubtitle = primary == null
+        ? ''
+        : primary.totalBarang == 0
+            ? 'Belum ada barang · ${primary.jumlahAnggota} orang'
+            : primaryIsOngoingReturn
+                ? '${primary.totalBarang - primary.jumlahDikemasPulang} barang belum masuk tas pulang'
+                : primaryInPackingStage
+                    ? '${primary.totalBarang - primary.jumlahDikemas} barang lagi belum masuk tas'
+                    : '${primary.totalBarang} barang · ${primary.jumlahAnggota} orang';
+
+    final double heroRingValue = primary == null
+        ? 0
+        : primary.totalBarang == 0
+            ? 0
+            : primaryIsOngoingReturn
+                ? primary.progresDikemasPulang
+                : primaryInPackingStage
+                    ? primary.progresDikemas
+                    : primary.progresDibawa;
+
+    final String heroRingLabel = primary == null
+        ? '0/0'
+        : primary.totalBarang == 0
+            ? '0'
+            : primaryIsOngoingReturn
+                ? '${primary.jumlahDikemasPulang}/${primary.totalBarang}'
+                : primaryInPackingStage
+                    ? '${primary.jumlahDikemas}/${primary.totalBarang}'
+                    : '${primary.jumlahDibawa}/${primary.totalBarang}';
+
+    final String heroRingSublabel = primary == null
+        ? ''
+        : primary.totalBarang == 0
+            ? 'barang'
+            : primaryIsOngoingReturn
+                ? 'pulang'
+                : primaryInPackingStage
+                    ? 'dikemas'
+                    : 'dibawa';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -502,9 +549,7 @@ class _FilledHomeContent extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          primaryIsOngoingReturn
-                              ? '${primary.totalBarang} barang · cek sebelum pulang'
-                              : '${primary.totalBarang} barang · ${primary.jumlahAnggota} orang',
+                          heroSubtitle,
                           style: AppText.body.copyWith(
                             fontSize: 14,
                             color: AppColors.navy.withValues(alpha: 0.85),
@@ -522,7 +567,7 @@ class _FilledHomeContent extends StatelessWidget {
                                         primary,
                                         mode: PackingMode.pulang,
                                       )
-                                  : primary.jumlahDikemas > 0
+                                  : primaryInPackingStage
                                       ? () => onOpenPacking(
                                             primary,
                                             mode: PackingMode.berangkat,
@@ -544,9 +589,9 @@ class _FilledHomeContent extends StatelessWidget {
                                         ? 'Kemas pulang'
                                         : primary.totalBarang == 0
                                             ? 'Tambah barang'
-                                            : primary.jumlahDikemas == 0
-                                                ? 'Lihat barang'
-                                                : 'Lanjut mengemas',
+                                            : primaryInPackingStage
+                                                ? 'Lanjut mengemas'
+                                                : 'Lihat barang',
                                     style: AppText.label.copyWith(fontSize: 13.5),
                                   ),
                                   if (primary.totalBarang > 0) ...[
@@ -568,13 +613,9 @@ class _FilledHomeContent extends StatelessWidget {
                   ),
                   const SizedBox(width: 14),
                   ProgressRing(
-                    value: primaryIsOngoingReturn
-                        ? primary.progresDikemasPulang
-                        : primary.progresDikemas,
-                    label: primaryIsOngoingReturn
-                        ? '${primary.jumlahDikemasPulang}/${primary.totalBarang}'
-                        : '${primary.jumlahDikemas}/${primary.totalBarang}',
-                    sublabel: primaryIsOngoingReturn ? 'pulang' : 'dikemas',
+                    value: heroRingValue,
+                    label: heroRingLabel,
+                    sublabel: heroRingSublabel,
                     size: 96,
                     trackColor: AppColors.amberPale,
                     progressColor: AppColors.navy,

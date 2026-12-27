@@ -45,6 +45,11 @@ class _PackingScreenState extends State<PackingScreen> {
   void initState() {
     super.initState();
     _mode = widget.initialMode;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<SessionController>().markPackingStarted(widget.daftarId);
+      }
+    });
     _load();
     _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) => _load(silent: true));
   }
