@@ -431,7 +431,7 @@ class _PackingScreenState extends State<PackingScreen> {
                       children: [
                         Expanded(
                           flex: 2,
-                          child: OutlinedButton.icon(
+                          child: OutlinedButton(
                             onPressed: () {
                               Navigator.pushReplacement(
                                 context,
@@ -448,8 +448,7 @@ class _PackingScreenState extends State<PackingScreen> {
                               side: BorderSide.none,
                               shape: const StadiumBorder(),
                             ),
-                            icon: const Icon(LucideIcons.list, size: 17),
-                            label: const Text(
+                            child: const Text(
                               'Detail barang',
                               style: AppText.label,
                               maxLines: 1,
