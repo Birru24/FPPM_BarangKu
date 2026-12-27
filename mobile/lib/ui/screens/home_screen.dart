@@ -517,14 +517,17 @@ class _FilledHomeContent extends StatelessWidget {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             ElevatedButton(
-                              onPressed: primary.totalBarang == 0
-                                  ? () => onOpenDetail(primary.id, openAddItem: true)
-                                  : () => onOpenPacking(
+                              onPressed: primaryIsOngoingReturn
+                                  ? () => onOpenPacking(
                                         primary,
-                                        mode: primaryIsOngoingReturn
-                                            ? PackingMode.pulang
-                                            : PackingMode.berangkat,
-                                      ),
+                                        mode: PackingMode.pulang,
+                                      )
+                                  : primary.jumlahDikemas > 0
+                                      ? () => onOpenPacking(
+                                            primary,
+                                            mode: PackingMode.berangkat,
+                                          )
+                                      : () => onOpenDetail(primary.id),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.white,
                                 foregroundColor: AppColors.navy,
@@ -537,11 +540,13 @@ class _FilledHomeContent extends StatelessWidget {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    primary.totalBarang == 0
-                                        ? 'Tambah barang'
-                                        : primaryIsOngoingReturn
-                                            ? 'Kemas pulang'
-                                            : 'Lanjut mengemas',
+                                    primaryIsOngoingReturn
+                                        ? 'Kemas pulang'
+                                        : primary.totalBarang == 0
+                                            ? 'Tambah barang'
+                                            : primary.jumlahDikemas == 0
+                                                ? 'Lihat barang'
+                                                : 'Lanjut mengemas',
                                     style: AppText.label.copyWith(fontSize: 13.5),
                                   ),
                                   if (primary.totalBarang > 0) ...[
