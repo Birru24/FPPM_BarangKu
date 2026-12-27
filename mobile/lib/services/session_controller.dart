@@ -137,6 +137,25 @@ class SessionController extends ChangeNotifier {
     await api.changePassword(token!, oldPassword: oldPassword, newPassword: newPassword);
   }
 
+  Future<void> uploadProfilePhoto({
+    required Uint8List photoBytes,
+    required String photoFilename,
+  }) async {
+    if (token == null) return;
+    currentUser = await api.uploadProfilePhoto(
+      token!,
+      photoBytes: photoBytes,
+      photoFilename: photoFilename,
+    );
+    notifyListeners();
+  }
+
+  Future<void> deleteProfilePhoto() async {
+    if (token == null) return;
+    currentUser = await api.deleteProfilePhoto(token!);
+    notifyListeners();
+  }
+
   Future<void> saveGuestToken(int daftarId, String tokenAkses) async {
     guestTokens[daftarId] = tokenAkses;
     final prefs = await SharedPreferences.getInstance();

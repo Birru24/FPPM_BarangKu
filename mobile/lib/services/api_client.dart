@@ -164,6 +164,37 @@ class ApiClient {
         ));
   }
 
+  Future<AppUser> uploadProfilePhoto(
+    String token, {
+    required Uint8List photoBytes,
+    required String photoFilename,
+  }) async {
+    final req = http.MultipartRequest('POST', _uri('/api/profile/foto'));
+    req.headers.addAll(_headers(token, json: false));
+    req.files.add(http.MultipartFile.fromBytes(
+      'foto',
+      photoBytes,
+      filename: photoFilename,
+    ));
+    try {
+      final streamed = await req.send().timeout(const Duration(seconds: 20));
+      final res = await http.Response.fromStream(streamed);
+      final data = _decode(res);
+      return AppUser.fromJson(data['user'] as Map<String, dynamic>);
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw const ApiException('Tidak dapat mengunggah foto profil.');
+    }
+  }
+
+  Future<AppUser> deleteProfilePhoto(String token) async {
+    final data = await _send(
+      () => _client.delete(_uri('/api/profile/foto'), headers: _headers(token)),
+    );
+    return AppUser.fromJson(data['user'] as Map<String, dynamic>);
+  }
+
   // ---------------- Home Bundle ----------------
 
   Future<({
@@ -215,7 +246,39 @@ class ApiClient {
     String? keterangan,
     DateTime? tanggalBerangkat,
     DateTime? tanggalPulang,
+    Uint8List? photoBytes,
+    String? photoFilename,
   }) async {
+    if (photoBytes != null && photoBytes.isNotEmpty) {
+      final req = http.MultipartRequest('POST', _uri('/api/daftar'));
+      req.headers.addAll(_headers(token, json: false));
+      req.fields['judul'] = judul;
+      if (keterangan != null && keterangan.trim().isNotEmpty) {
+        req.fields['keterangan'] = keterangan.trim();
+      }
+      if (tanggalBerangkat != null) {
+        req.fields['tanggalBerangkat'] = AppFormatters.toApiDate(tanggalBerangkat);
+      }
+      if (tanggalPulang != null) {
+        req.fields['tanggalPulang'] = AppFormatters.toApiDate(tanggalPulang);
+      }
+      req.files.add(http.MultipartFile.fromBytes(
+        'foto',
+        photoBytes,
+        filename: photoFilename ?? 'trip.jpg',
+      ));
+      try {
+        final streamed = await req.send().timeout(const Duration(seconds: 20));
+        final res = await http.Response.fromStream(streamed);
+        final data = _decode(res);
+        return DaftarBawaan.fromJson(data['daftar'] as Map<String, dynamic>);
+      } on ApiException {
+        rethrow;
+      } catch (_) {
+        throw const ApiException('Tidak dapat mengunggah foto perjalanan.');
+      }
+    }
+
     final data = await _send(() => _client.post(
           _uri('/api/daftar'),
           headers: _headers(token),
@@ -239,7 +302,43 @@ class ApiClient {
     bool clearTanggalBerangkat = false,
     bool clearTanggalPulang = false,
     bool? linkAktif,
+    Uint8List? photoBytes,
+    String? photoFilename,
+    bool hapusFoto = false,
   }) async {
+    if (photoBytes != null && photoBytes.isNotEmpty) {
+      final req = http.MultipartRequest('PUT', _uri('/api/daftar/$daftarId'));
+      req.headers.addAll(_headers(token, json: false));
+      if (judul != null) req.fields['judul'] = judul;
+      if (keterangan != null) req.fields['keterangan'] = keterangan;
+      if (clearTanggalBerangkat) {
+        req.fields['tanggalBerangkat'] = '';
+      } else if (tanggalBerangkat != null) {
+        req.fields['tanggalBerangkat'] = AppFormatters.toApiDate(tanggalBerangkat);
+      }
+      if (clearTanggalPulang) {
+        req.fields['tanggalPulang'] = '';
+      } else if (tanggalPulang != null) {
+        req.fields['tanggalPulang'] = AppFormatters.toApiDate(tanggalPulang);
+      }
+      if (linkAktif != null) req.fields['linkAktif'] = linkAktif.toString();
+      req.files.add(http.MultipartFile.fromBytes(
+        'foto',
+        photoBytes,
+        filename: photoFilename ?? 'trip.jpg',
+      ));
+      try {
+        final streamed = await req.send().timeout(const Duration(seconds: 20));
+        final res = await http.Response.fromStream(streamed);
+        final data = _decode(res);
+        return DaftarBawaan.fromJson(data['daftar'] as Map<String, dynamic>);
+      } on ApiException {
+        rethrow;
+      } catch (_) {
+        throw const ApiException('Tidak dapat mengunggah foto perjalanan.');
+      }
+    }
+
     final body = <String, dynamic>{};
     if (judul != null) body['judul'] = judul;
     if (keterangan != null) body['keterangan'] = keterangan;
@@ -254,6 +353,7 @@ class ApiClient {
       body['tanggalPulang'] = AppFormatters.toApiDate(tanggalPulang);
     }
     if (linkAktif != null) body['linkAktif'] = linkAktif;
+    if (hapusFoto) body['hapusFoto'] = true;
 
     final data = await _send(() => _client.put(
           _uri('/api/daftar/$daftarId'),

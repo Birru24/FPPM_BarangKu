@@ -200,6 +200,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       name: user.nama,
                       size: 40,
                       backgroundColor: AppColors.amber,
+                      photo: user.fotoProfil,
                     ),
                   ),
                 ],
@@ -783,17 +784,19 @@ class _OtherListTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            isOwn
-                ? Container(
-                    width: 36,
-                    height: 36,
-                    decoration: const BoxDecoration(
-                      color: AppColors.bluePale,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(LucideIcons.backpack, size: 17, color: AppColors.navy),
-                  )
-                : MemberAvatar(name: pemilik, size: 36, backgroundColor: AppColors.amberPale),
+            daftar.fotoPerjalanan != null
+                ? ItemThumb(foto: daftar.fotoPerjalanan, size: 36, radius: 10)
+                : isOwn
+                    ? Container(
+                        width: 36,
+                        height: 36,
+                        decoration: const BoxDecoration(
+                          color: AppColors.bluePale,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(LucideIcons.backpack, size: 17, color: AppColors.navy),
+                      )
+                    : MemberAvatar(name: pemilik, size: 36, backgroundColor: AppColors.amberPale),
             const SizedBox(width: 10),
             Expanded(
               child: Column(

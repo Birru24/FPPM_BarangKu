@@ -27,6 +27,7 @@ class MemberAvatar extends StatelessWidget {
     this.backgroundColor,
     this.textColor,
     this.borderColor,
+    this.photo,
   });
 
   final String name;
@@ -34,6 +35,7 @@ class MemberAvatar extends StatelessWidget {
   final Color? backgroundColor;
   final Color? textColor;
   final Color? borderColor;
+  final String? photo;
 
   static const _palette = [
     AppColors.amber,
@@ -46,6 +48,18 @@ class MemberAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final bg = backgroundColor ?? _palette[name.hashCode.abs() % _palette.length];
     final fg = textColor ?? AppColors.navy;
+    final url = AppConfig.photoUrl(photo);
+
+    final fallback = Text(
+      AppFormatters.inisial(name),
+      style: TextStyle(
+        fontFamily: 'Nunito',
+        fontSize: size * 0.36,
+        fontWeight: FontWeight.w800,
+        color: fg,
+      ),
+    );
+
     return Container(
       width: size,
       height: size,
@@ -55,15 +69,17 @@ class MemberAvatar extends StatelessWidget {
         shape: BoxShape.circle,
         border: borderColor == null ? null : Border.all(color: borderColor!, width: 2),
       ),
-      child: Text(
-        AppFormatters.inisial(name),
-        style: TextStyle(
-          fontFamily: 'Nunito',
-          fontSize: size * 0.36,
-          fontWeight: FontWeight.w800,
-          color: fg,
-        ),
-      ),
+      child: url == null
+          ? fallback
+          : ClipOval(
+              child: Image.network(
+                url,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Center(child: fallback),
+              ),
+            ),
     );
   }
 }

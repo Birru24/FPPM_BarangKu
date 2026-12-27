@@ -176,7 +176,7 @@ async function hydrateDaftarByIds(pool, daftarIds) {
   // Jalankan berurutan (sangat cepat & mencegah deadlock/timeout pada driver ODBC msnodesqlv8)
   const daftarRes = await pool.request().query(`
     SELECT id_daftar, judul, keterangan, tanggal_berangkat, tanggal_pulang,
-           kode_bagikan, link_aktif, diarsipkan, tanggal_dibuat
+           kode_bagikan, link_aktif, diarsipkan, foto_perjalanan, tanggal_dibuat
     FROM dbo.daftar
     WHERE id_daftar IN (${inClause})
   `);
@@ -223,6 +223,7 @@ async function hydrateDaftarByIds(pool, daftarIds) {
       kodeBagikan: row.kode_bagikan,
       linkAktif: Boolean(row.link_aktif),
       diarsipkan: Boolean(row.diarsipkan),
+      fotoPerjalanan: row.foto_perjalanan || null,
       dibuat: formatIso(row.tanggal_dibuat),
       anggota: anggotaByDaftar.get(row.id_daftar) || [],
       barang: barangByDaftar.get(row.id_daftar) || [],
@@ -496,6 +497,46 @@ app.put('/api/profile/password', requireUser, async (req, res, next) => {
   }
 });
 
+app.post('/api/profile/foto', requireUser, upload.single('foto'), async (req, res, next) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'File foto profil wajib diunggah.' });
+    }
+    const pool = await getPool();
+    const updated = await pool
+      .request()
+      .input('id', sql.Int, req.user.id_user)
+      .input('foto', sql.NVarChar(255), req.file.filename)
+      .query(`
+        UPDATE dbo.users
+        SET foto_profil = @foto
+        OUTPUT INSERTED.id_user, INSERTED.nama_panggilan, INSERTED.email, INSERTED.foto_profil, INSERTED.tanggal_dibuat
+        WHERE id_user = @id
+      `);
+    res.json({ user: serializeUser(updated.recordset[0]) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.delete('/api/profile/foto', requireUser, async (req, res, next) => {
+  try {
+    const pool = await getPool();
+    const updated = await pool
+      .request()
+      .input('id', sql.Int, req.user.id_user)
+      .query(`
+        UPDATE dbo.users
+        SET foto_profil = NULL
+        OUTPUT INSERTED.id_user, INSERTED.nama_panggilan, INSERTED.email, INSERTED.foto_profil, INSERTED.tanggal_dibuat
+        WHERE id_user = @id
+      `);
+    res.json({ user: serializeUser(updated.recordset[0]) });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ---------------- Home Bundle (1 request untuk Beranda) ----------------
 
 app.get('/api/home', requireUser, async (req, res, next) => {
@@ -597,12 +638,13 @@ app.get('/api/daftar', requireUser, async (req, res, next) => {
   }
 });
 
-app.post('/api/daftar', requireUser, async (req, res, next) => {
+app.post('/api/daftar', requireUser, upload.single('foto'), async (req, res, next) => {
   try {
     const judul = String(req.body.judul || '').trim();
     const keterangan = req.body.keterangan ? String(req.body.keterangan).trim() : null;
     const tanggalBerangkat = req.body.tanggalBerangkat || null;
     const tanggalPulang = req.body.tanggalPulang || null;
+    const fotoPerjalanan = req.file ? req.file.filename : (req.body.fotoPerjalanan || null);
 
     if (!judul) return res.status(400).json({ error: 'Nama daftar wajib diisi.' });
 
@@ -624,10 +666,11 @@ app.post('/api/daftar', requireUser, async (req, res, next) => {
       .input('berangkat', sql.Date, tanggalBerangkat)
       .input('pulang', sql.Date, tanggalPulang)
       .input('kode', sql.NVarChar(12), kode)
+      .input('foto', sql.NVarChar(255), fotoPerjalanan)
       .query(`
-        INSERT INTO dbo.daftar (judul, keterangan, tanggal_berangkat, tanggal_pulang, kode_bagikan, link_aktif)
+        INSERT INTO dbo.daftar (judul, keterangan, tanggal_berangkat, tanggal_pulang, kode_bagikan, link_aktif, foto_perjalanan)
         OUTPUT INSERTED.id_daftar
-        VALUES (@judul, @ket, @berangkat, @pulang, @kode, 1)
+        VALUES (@judul, @ket, @berangkat, @pulang, @kode, 1, @foto)
       `);
 
     const daftarId = daftarRes.recordset[0].id_daftar;
@@ -672,7 +715,7 @@ app.get('/api/daftar/:id', async (req, res, next) => {
   }
 });
 
-app.put('/api/daftar/:id', requireUser, async (req, res, next) => {
+app.put('/api/daftar/:id', requireUser, upload.single('foto'), async (req, res, next) => {
   try {
     const daftarId = Number(req.params.id);
     if (!Number.isInteger(daftarId)) return res.status(400).json({ error: 'ID daftar tidak valid.' });
@@ -704,7 +747,16 @@ app.put('/api/daftar/:id', requireUser, async (req, res, next) => {
     const tanggalPulang = req.body.tanggalPulang !== undefined
       ? (req.body.tanggalPulang || null)
       : formatDateOnly(cur.tanggal_pulang);
-    const linkAktif = req.body.linkAktif !== undefined ? Boolean(req.body.linkAktif) : Boolean(cur.link_aktif);
+    const linkAktif = req.body.linkAktif !== undefined
+      ? (req.body.linkAktif === true || req.body.linkAktif === 'true')
+      : Boolean(cur.link_aktif);
+
+    let fotoPerjalanan = cur.foto_perjalanan;
+    if (req.file) {
+      fotoPerjalanan = req.file.filename;
+    } else if (req.body.hapusFoto === 'true' || req.body.hapusFoto === true) {
+      fotoPerjalanan = null;
+    }
 
     await pool
       .request()
@@ -714,13 +766,15 @@ app.put('/api/daftar/:id', requireUser, async (req, res, next) => {
       .input('berangkat', sql.Date, tanggalBerangkat)
       .input('pulang', sql.Date, tanggalPulang)
       .input('aktif', sql.Bit, linkAktif ? 1 : 0)
+      .input('foto', sql.NVarChar(255), fotoPerjalanan)
       .query(`
         UPDATE dbo.daftar
         SET judul = @judul,
             keterangan = @ket,
             tanggal_berangkat = @berangkat,
             tanggal_pulang = @pulang,
-            link_aktif = @aktif
+            link_aktif = @aktif,
+            foto_perjalanan = @foto
         WHERE id_daftar = @id
       `);
 
@@ -834,10 +888,11 @@ app.post('/api/daftar/:id/pakai-template', requireUser, async (req, res, next) =
       .input('berangkat', sql.Date, tanggalBerangkat)
       .input('pulang', sql.Date, tanggalPulang)
       .input('kode', sql.NVarChar(12), kode)
+      .input('foto', sql.NVarChar(255), source.fotoPerjalanan || null)
       .query(`
-        INSERT INTO dbo.daftar (judul, keterangan, tanggal_berangkat, tanggal_pulang, kode_bagikan, link_aktif, diarsipkan)
+        INSERT INTO dbo.daftar (judul, keterangan, tanggal_berangkat, tanggal_pulang, kode_bagikan, link_aktif, diarsipkan, foto_perjalanan)
         OUTPUT INSERTED.id_daftar
-        VALUES (@judul, @ket, @berangkat, @pulang, @kode, 1, 0)
+        VALUES (@judul, @ket, @berangkat, @pulang, @kode, 1, 0, @foto)
       `);
     const newDaftarId = createdRes.recordset[0].id_daftar;
 

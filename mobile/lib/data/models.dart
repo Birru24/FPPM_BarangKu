@@ -165,6 +165,7 @@ class DaftarBawaan {
     required this.kodeBagikan,
     required this.linkAktif,
     this.diarsipkan = false,
+    this.fotoPerjalanan,
     required this.dibuat,
     required this.anggota,
     required this.barang,
@@ -181,6 +182,7 @@ class DaftarBawaan {
   final String kodeBagikan;
   final bool linkAktif;
   final bool diarsipkan;
+  final String? fotoPerjalanan;
   final DateTime dibuat;
   final List<Anggota> anggota;
   final List<Barang> barang;
@@ -243,6 +245,7 @@ class DaftarBawaan {
         kodeBagikan: json['kodeBagikan'] as String,
         linkAktif: json['linkAktif'] as bool? ?? true,
         diarsipkan: json['diarsipkan'] as bool? ?? false,
+        fotoPerjalanan: json['fotoPerjalanan'] as String?,
         dibuat: DateTime.parse(json['dibuat'] as String),
         anggota: (json['anggota'] as List<dynamic>? ?? [])
             .map((e) => Anggota.fromJson(e as Map<String, dynamic>))

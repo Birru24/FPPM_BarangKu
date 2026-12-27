@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
@@ -17,6 +18,91 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  final _picker = ImagePicker();
+  bool _uploadingPhoto = false;
+
+  Future<void> _pickProfilePhoto(ImageSource source) async {
+    try {
+      final picked = await _picker.pickImage(
+        source: source,
+        maxWidth: 480,
+        imageQuality: 75,
+      );
+      if (picked == null || !mounted) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() => _uploadingPhoto = true);
+      await context.read<SessionController>().uploadProfilePhoto(
+            photoBytes: bytes,
+            photoFilename: picked.name,
+          );
+      if (mounted) showSnack(context, 'Foto profil berhasil diperbarui!');
+    } catch (e) {
+      if (mounted) showSnack(context, e.toString(), isError: true);
+    } finally {
+      if (mounted) setState(() => _uploadingPhoto = false);
+    }
+  }
+
+  Future<void> _deleteProfilePhoto() async {
+    setState(() => _uploadingPhoto = true);
+    try {
+      await context.read<SessionController>().deleteProfilePhoto();
+      if (mounted) showSnack(context, 'Foto profil dihapus.');
+    } catch (e) {
+      if (mounted) showSnack(context, e.toString(), isError: true);
+    } finally {
+      if (mounted) setState(() => _uploadingPhoto = false);
+    }
+  }
+
+  void _chooseProfilePhoto() {
+    final hasPhoto = context.read<SessionController>().currentUser?.fotoProfil != null;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(LucideIcons.camera, color: AppColors.navy),
+                title: const Text('Ambil foto (Kamera)', style: AppText.subtitle),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickProfilePhoto(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const Icon(LucideIcons.image, color: AppColors.navy),
+                title: const Text('Pilih dari galeri', style: AppText.subtitle),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickProfilePhoto(ImageSource.gallery);
+                },
+              ),
+              if (hasPhoto)
+                ListTile(
+                  leading: const Icon(LucideIcons.trash2, color: AppColors.danger),
+                  title: Text('Hapus foto profil',
+                      style: AppText.subtitle.copyWith(color: AppColors.danger)),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _deleteProfilePhoto();
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _editProfile() async {
     final session = context.read<SessionController>();
     final user = session.currentUser;
@@ -155,7 +241,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             child: Row(
               children: [
-                MemberAvatar(name: user.nama, size: 54, backgroundColor: AppColors.amber),
+                GestureDetector(
+                  onTap: _uploadingPhoto ? null : _chooseProfilePhoto,
+                  child: Stack(
+                    children: [
+                      MemberAvatar(
+                        name: user.nama,
+                        size: 58,
+                        backgroundColor: AppColors.amber,
+                        photo: user.fotoProfil,
+                      ),
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          width: 22,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            color: AppColors.navy,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                          child: _uploadingPhoto
+                              ? const Padding(
+                                  padding: EdgeInsets.all(3),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 1.8,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(LucideIcons.camera, size: 11, color: Colors.white),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(

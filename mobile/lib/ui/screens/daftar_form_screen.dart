@@ -1,7 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/app_config.dart';
 import '../../core/app_theme.dart';
 import '../../core/formatters.dart';
 import '../../data/models.dart';
@@ -25,8 +29,12 @@ class _DaftarFormScreenState extends State<DaftarFormScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _judulCtrl;
   late final TextEditingController _ketCtrl;
+  final _picker = ImagePicker();
   DateTime? _berangkat;
   DateTime? _pulang;
+  Uint8List? _photoBytes;
+  String? _photoFilename;
+  bool _hapusFoto = false;
   bool _saving = false;
 
   bool get _isEdit => widget.existing != null;
@@ -45,6 +53,78 @@ class _DaftarFormScreenState extends State<DaftarFormScreen> {
     _judulCtrl.dispose();
     _ketCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickTripPhoto(ImageSource source) async {
+    try {
+      final picked = await _picker.pickImage(
+        source: source,
+        maxWidth: 960,
+        imageQuality: 75,
+      );
+      if (picked != null && mounted) {
+        final bytes = await picked.readAsBytes();
+        if (!mounted) return;
+        setState(() {
+          _photoBytes = bytes;
+          _photoFilename = picked.name;
+          _hapusFoto = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) showSnack(context, 'Gagal mengambil foto: $e', isError: true);
+    }
+  }
+
+  void _chooseTripPhoto() {
+    final hasExisting = !_hapusFoto && widget.existing?.fotoPerjalanan != null;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(LucideIcons.camera, color: AppColors.navy),
+                title: const Text('Ambil foto (Kamera)', style: AppText.subtitle),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickTripPhoto(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const Icon(LucideIcons.image, color: AppColors.navy),
+                title: const Text('Pilih dari galeri', style: AppText.subtitle),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickTripPhoto(ImageSource.gallery);
+                },
+              ),
+              if (_photoBytes != null || hasExisting)
+                ListTile(
+                  leading: const Icon(LucideIcons.trash2, color: AppColors.danger),
+                  title: Text('Hapus foto perjalanan',
+                      style: AppText.subtitle.copyWith(color: AppColors.danger)),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    setState(() {
+                      _photoBytes = null;
+                      _photoFilename = null;
+                      _hapusFoto = true;
+                    });
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _openHotelCalendar() async {
@@ -85,6 +165,9 @@ class _DaftarFormScreenState extends State<DaftarFormScreen> {
           tanggalPulang: _pulang,
           clearTanggalBerangkat: _berangkat == null,
           clearTanggalPulang: _pulang == null,
+          photoBytes: _photoBytes,
+          photoFilename: _photoFilename,
+          hapusFoto: _hapusFoto,
         );
       } else {
         result = await session.api.createDaftar(
@@ -93,6 +176,8 @@ class _DaftarFormScreenState extends State<DaftarFormScreen> {
           keterangan: _ketCtrl.text.trim().isEmpty ? null : _ketCtrl.text.trim(),
           tanggalBerangkat: _berangkat,
           tanggalPulang: _pulang,
+          photoBytes: _photoBytes,
+          photoFilename: _photoFilename,
         );
       }
       if (mounted) Navigator.pop(context, result);
@@ -153,7 +238,103 @@ class _DaftarFormScreenState extends State<DaftarFormScreen> {
                             ],
                           ),
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 16),
+                        // Foto perjalanan (opsional)
+                        const Text('Foto perjalanan (opsional)', style: AppText.label),
+                        const SizedBox(height: 6),
+                        InkWell(
+                          onTap: _chooseTripPhoto,
+                          borderRadius: BorderRadius.circular(18),
+                          child: Container(
+                            width: double.infinity,
+                            height: (_photoBytes != null ||
+                                    (!_hapusFoto && widget.existing?.fotoPerjalanan != null))
+                                ? 148
+                                : 76,
+                            clipBehavior: Clip.antiAlias,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: AppColors.blueLight, width: 1.4),
+                            ),
+                            child: _photoBytes != null
+                                ? Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      Image.memory(_photoBytes!, fit: BoxFit.cover),
+                                      Positioned(
+                                        right: 10,
+                                        bottom: 10,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 5),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.navy.withValues(alpha: 0.8),
+                                            borderRadius: BorderRadius.circular(99),
+                                          ),
+                                          child: Text(
+                                            'Ganti foto',
+                                            style: AppText.caption.copyWith(color: Colors.white),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                : (!_hapusFoto && widget.existing?.fotoPerjalanan != null)
+                                    ? Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          Image.network(
+                                            AppConfig.photoUrl(widget.existing!.fotoPerjalanan)!,
+                                            fit: BoxFit.cover,
+                                          ),
+                                          Positioned(
+                                            right: 10,
+                                            bottom: 10,
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                  horizontal: 10, vertical: 5),
+                                              decoration: BoxDecoration(
+                                                color: AppColors.navy.withValues(alpha: 0.8),
+                                                borderRadius: BorderRadius.circular(99),
+                                              ),
+                                              child: Text(
+                                                'Ganti foto',
+                                                style:
+                                                    AppText.caption.copyWith(color: Colors.white),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    : Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Container(
+                                            width: 40,
+                                            height: 40,
+                                            decoration: BoxDecoration(
+                                              color: AppColors.bluePale,
+                                              borderRadius: BorderRadius.circular(12),
+                                            ),
+                                            child: const Icon(LucideIcons.imagePlus,
+                                                size: 19, color: AppColors.navy),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          const Column(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text('Tambah foto perjalanan', style: AppText.label),
+                                              Text('Ketuk untuk ambil atau pilih dari galeri',
+                                                  style: AppText.caption),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
                         const Text('Nama daftar', style: AppText.label),
                         const SizedBox(height: 6),
                         TextFormField(

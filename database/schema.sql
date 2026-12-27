@@ -47,16 +47,24 @@ BEGIN
         kode_bagikan      NVARCHAR(12)  NOT NULL CONSTRAINT UQ_daftar_kode UNIQUE,
         link_aktif        BIT           NOT NULL CONSTRAINT DF_daftar_aktif DEFAULT 1,
         diarsipkan        BIT           NOT NULL CONSTRAINT DF_daftar_arsip DEFAULT 0,
+        foto_perjalanan   NVARCHAR(255) NULL,
         tanggal_dibuat    DATETIME2     NOT NULL CONSTRAINT DF_daftar_dibuat DEFAULT SYSDATETIME()
     );
 END
 GO
 
--- Tambah kolom diarsipkan jika tabel daftar sudah ada sebelumnya
+-- Tambah kolom diarsipkan & foto_perjalanan jika tabel daftar sudah ada sebelumnya
 IF COL_LENGTH(N'dbo.daftar', N'diarsipkan') IS NULL
 BEGIN
     ALTER TABLE dbo.daftar
     ADD diarsipkan BIT NOT NULL CONSTRAINT DF_daftar_arsip DEFAULT 0;
+END
+GO
+
+IF COL_LENGTH(N'dbo.daftar', N'foto_perjalanan') IS NULL
+BEGIN
+    ALTER TABLE dbo.daftar
+    ADD foto_perjalanan NVARCHAR(255) NULL;
 END
 GO
 
