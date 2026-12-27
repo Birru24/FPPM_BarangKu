@@ -49,10 +49,15 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _openDetail(int daftarId) async {
+  Future<void> _openDetail(int daftarId, {bool openAddItem = false}) async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => DaftarDetailScreen(daftarId: daftarId)),
+      MaterialPageRoute(
+        builder: (_) => DaftarDetailScreen(
+          daftarId: daftarId,
+          openAddItemOnLoad: openAddItem,
+        ),
+      ),
     );
     if (mounted) _refresh();
   }
@@ -317,7 +322,7 @@ class _FilledHomeContent extends StatelessWidget {
   final AppUser user;
   final List<DaftarBawaan> lists;
   final List<DaftarBawaan> archivedFinished;
-  final void Function(int id) onOpenDetail;
+  final void Function(int id, {bool openAddItem}) onOpenDetail;
   final void Function(DaftarBawaan d, {PackingMode mode}) onOpenPacking;
   final VoidCallback onCreate;
   final VoidCallback onOpenTemplates;
@@ -473,12 +478,14 @@ class _FilledHomeContent extends StatelessWidget {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             ElevatedButton(
-                              onPressed: () => onOpenPacking(
-                                primary,
-                                mode: primaryIsOngoingReturn
-                                    ? PackingMode.pulang
-                                    : PackingMode.berangkat,
-                              ),
+                              onPressed: primary.totalBarang == 0
+                                  ? () => onOpenDetail(primary.id, openAddItem: true)
+                                  : () => onOpenPacking(
+                                        primary,
+                                        mode: primaryIsOngoingReturn
+                                            ? PackingMode.pulang
+                                            : PackingMode.berangkat,
+                                      ),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.white,
                                 foregroundColor: AppColors.navy,
@@ -491,13 +498,20 @@ class _FilledHomeContent extends StatelessWidget {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    primaryIsOngoingReturn
-                                        ? 'Kemas pulang'
-                                        : 'Lanjut mengemas',
+                                    primary.totalBarang == 0
+                                        ? 'Tambah barang'
+                                        : primaryIsOngoingReturn
+                                            ? 'Kemas pulang'
+                                            : 'Lanjut mengemas',
                                     style: AppText.label.copyWith(fontSize: 13.5),
                                   ),
                                   const SizedBox(width: 4),
-                                  const Icon(LucideIcons.chevronRight, size: 16),
+                                  Icon(
+                                    primary.totalBarang == 0
+                                        ? LucideIcons.plus
+                                        : LucideIcons.chevronRight,
+                                    size: 16,
+                                  ),
                                 ],
                               ),
                             ),

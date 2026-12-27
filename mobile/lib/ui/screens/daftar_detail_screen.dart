@@ -18,9 +18,14 @@ import 'packing_screen.dart';
 /// Layar 6: Detail daftar (sesuai Gambar 9 & Figma 08 Detail daftar).
 /// Mendukung polling otomatis setiap 5 detik dan pull-to-refresh sesuai rancangan.
 class DaftarDetailScreen extends StatefulWidget {
-  const DaftarDetailScreen({super.key, required this.daftarId});
+  const DaftarDetailScreen({
+    super.key,
+    required this.daftarId,
+    this.openAddItemOnLoad = false,
+  });
 
   final int daftarId;
+  final bool openAddItemOnLoad;
 
   @override
   State<DaftarDetailScreen> createState() => _DaftarDetailScreenState();
@@ -31,6 +36,7 @@ class _DaftarDetailScreenState extends State<DaftarDetailScreen> {
   DaftarBawaan? _daftar;
   Anggota? _me;
   bool _loading = true;
+  bool _didAutoOpenSheet = false;
   String? _error;
   Timer? _pollTimer;
 
@@ -70,6 +76,12 @@ class _DaftarDetailScreenState extends State<DaftarDetailScreen> {
         _loading = false;
         _error = null;
       });
+      if (widget.openAddItemOnLoad && !_didAutoOpenSheet) {
+        _didAutoOpenSheet = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _openItemSheet();
+        });
+      }
     } catch (e) {
       if (!silent && mounted) {
         setState(() {
@@ -482,9 +494,9 @@ class _DaftarDetailScreenState extends State<DaftarDetailScreen> {
                             const SizedBox(width: 10),
                             Expanded(
                               flex: 3,
-                              child: ElevatedButton(
+                              child: ElevatedButton.icon(
                                 onPressed: d.barang.isEmpty
-                                    ? null
+                                    ? () => _openItemSheet()
                                     : () async {
                                         final mode = d.semuaDikemas
                                             ? PackingMode.pulang
@@ -503,8 +515,20 @@ class _DaftarDetailScreenState extends State<DaftarDetailScreen> {
                                 style: ElevatedButton.styleFrom(
                                   minimumSize: const Size.fromHeight(50),
                                 ),
-                                child: Text(
-                                  d.semuaDikemas ? 'Kemas untuk pulang' : 'Mulai mengemas',
+                                icon: Icon(
+                                  d.barang.isEmpty
+                                      ? LucideIcons.plus
+                                      : d.semuaDikemas
+                                          ? LucideIcons.house
+                                          : LucideIcons.backpack,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  d.barang.isEmpty
+                                      ? 'Tambah barang'
+                                      : d.semuaDikemas
+                                          ? 'Kemas untuk pulang'
+                                          : 'Mulai mengemas',
                                 ),
                               ),
                             ),
