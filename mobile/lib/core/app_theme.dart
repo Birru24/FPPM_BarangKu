@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Design system BarangKu sesuai Figma & proposal:
 /// latar krem #FFFBF3, navy #002C6E, amber #FCB814, font Nunito, ikon Lucide.
@@ -148,6 +149,10 @@ class AppTheme {
         titleTextStyle: AppText.title,
       ),
       iconTheme: const IconThemeData(color: AppColors.navy),
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (_) => const Icon(LucideIcons.arrowLeft, size: 22),
+        closeButtonIconBuilder: (_) => const Icon(LucideIcons.x, size: 20),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white,

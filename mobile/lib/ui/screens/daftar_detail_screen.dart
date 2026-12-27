@@ -228,6 +228,7 @@ class _DaftarDetailScreenState extends State<DaftarDetailScreen> {
         actions: [
           if (d != null && isOwner)
             PopupMenuButton<String>(
+              icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
               onSelected: (v) {
                 if (v == 'edit') _editDaftar();
                 if (v == 'archive') _toggleArchive();

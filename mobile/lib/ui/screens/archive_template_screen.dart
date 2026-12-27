@@ -315,6 +315,7 @@ class _ArchiveCard extends StatelessWidget {
                   ),
                 ),
                 PopupMenuButton<String>(
+                  icon: const Icon(LucideIcons.ellipsisVertical, size: 20),
                   onSelected: (v) {
                     if (v == 'restore') onRestore();
                     if (v == 'detail') onOpenDetail();
