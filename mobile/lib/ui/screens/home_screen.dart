@@ -505,13 +505,10 @@ class _FilledHomeContent extends StatelessWidget {
                                             : 'Lanjut mengemas',
                                     style: AppText.label.copyWith(fontSize: 13.5),
                                   ),
-                                  const SizedBox(width: 4),
-                                  Icon(
-                                    primary.totalBarang == 0
-                                        ? LucideIcons.plus
-                                        : LucideIcons.chevronRight,
-                                    size: 16,
-                                  ),
+                                  if (primary.totalBarang > 0) ...[
+                                    const SizedBox(width: 4),
+                                    const Icon(LucideIcons.chevronRight, size: 16),
+                                  ],
                                 ],
                               ),
                             ),
