@@ -304,88 +304,122 @@ class _DaftarDetailScreenState extends State<DaftarDetailScreen> {
                                       ),
                                     ),
                                   Padding(
-                                    padding: const EdgeInsets.all(18),
+                                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        if (AppFormatters.rentangTanggal(
-                                                d.tanggalBerangkat, d.tanggalPulang) !=
-                                            null)
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 10, vertical: 5),
-                                            decoration: BoxDecoration(
-                                              color: AppColors.amber,
-                                              borderRadius: BorderRadius.circular(99),
-                                            ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                const Icon(LucideIcons.calendar,
-                                                    size: 13, color: AppColors.navy),
-                                                const SizedBox(width: 5),
-                                                Text(
-                                                  AppFormatters.rentangTanggal(
-                                                      d.tanggalBerangkat, d.tanggalPulang)!,
-                                                  style: AppText.caption.copyWith(
-                                                    color: AppColors.navy,
-                                                    fontWeight: FontWeight.w800,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        const SizedBox(height: 12),
                                         Row(
+                                          crossAxisAlignment: CrossAxisAlignment.center,
                                           children: [
-                                            AvatarStack(
-                                              names: d.anggota.map((e) => e.namaTampil).toList(),
-                                              size: 32,
-                                              borderColor: AppColors.navy,
-                                            ),
-                                            const SizedBox(width: 10),
-                                            InkWell(
-                                              onTap: _openShare,
-                                              borderRadius: BorderRadius.circular(99),
-                                              child: Container(
-                                                padding: const EdgeInsets.symmetric(
-                                                    horizontal: 12, vertical: 6),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.white.withValues(alpha: 0.2),
-                                                  borderRadius: BorderRadius.circular(99),
-                                                ),
-                                                child: Text(
-                                                  '+ Ajak',
-                                                  style: AppText.caption.copyWith(
-                                                    color: Colors.white,
-                                                    fontWeight: FontWeight.w700,
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  if (AppFormatters.rentangTanggal(
+                                                          d.tanggalBerangkat, d.tanggalPulang) !=
+                                                      null) ...[
+                                                    Container(
+                                                      padding: const EdgeInsets.symmetric(
+                                                          horizontal: 9, vertical: 4),
+                                                      decoration: BoxDecoration(
+                                                        color: AppColors.amber,
+                                                        borderRadius: BorderRadius.circular(99),
+                                                      ),
+                                                      child: Row(
+                                                        mainAxisSize: MainAxisSize.min,
+                                                        children: [
+                                                          const Icon(LucideIcons.calendar,
+                                                              size: 12, color: AppColors.navy),
+                                                          const SizedBox(width: 5),
+                                                          Text(
+                                                            AppFormatters.rentangTanggal(
+                                                                d.tanggalBerangkat,
+                                                                d.tanggalPulang)!,
+                                                            style: AppText.caption.copyWith(
+                                                              fontSize: 11.5,
+                                                              color: AppColors.navy,
+                                                              fontWeight: FontWeight.w800,
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 8),
+                                                  ],
+                                                  Row(
+                                                    children: [
+                                                      AvatarStack(
+                                                        names: d.anggota
+                                                            .map((e) => e.namaTampil)
+                                                            .toList(),
+                                                        size: 28,
+                                                        borderColor: AppColors.navy,
+                                                      ),
+                                                      const SizedBox(width: 8),
+                                                      InkWell(
+                                                        onTap: _openShare,
+                                                        borderRadius: BorderRadius.circular(99),
+                                                        child: Container(
+                                                          padding: const EdgeInsets.symmetric(
+                                                              horizontal: 10, vertical: 4),
+                                                          decoration: BoxDecoration(
+                                                            color:
+                                                                Colors.white.withValues(alpha: 0.18),
+                                                            borderRadius: BorderRadius.circular(99),
+                                                          ),
+                                                          child: Text(
+                                                            '+ Ajak',
+                                                            style: AppText.caption.copyWith(
+                                                              fontSize: 11.5,
+                                                              color: Colors.white,
+                                                              fontWeight: FontWeight.w700,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
                                                   ),
-                                                ),
+                                                ],
                                               ),
                                             ),
-                                            const Spacer(),
+                                            const SizedBox(width: 10),
                                             BakoMascot(
-                                              size: 46,
+                                              size: 52,
                                               mood: d.semuaDikemas
                                                   ? BakoMood.happy
                                                   : BakoMood.smile,
                                             ),
                                           ],
                                         ),
-                                        const SizedBox(height: 14),
-                                        Text(
-                                          '${d.jumlahDibawa} dari ${d.totalBarang} barang sudah ada yang bawa',
-                                          style: AppText.caption.copyWith(
-                                            color: Colors.white.withValues(alpha: 0.92),
-                                          ),
+                                        const SizedBox(height: 12),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                '${d.jumlahDibawa} dari ${d.totalBarang} barang sudah ada yang bawa',
+                                                style: AppText.caption.copyWith(
+                                                  fontSize: 12,
+                                                  color: Colors.white.withValues(alpha: 0.88),
+                                                ),
+                                              ),
+                                            ),
+                                            Text(
+                                              '${d.jumlahDibawa}/${d.totalBarang}',
+                                              style: AppText.caption.copyWith(
+                                                fontSize: 12,
+                                                color: AppColors.amber,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                        const SizedBox(height: 8),
+                                        const SizedBox(height: 6),
                                         ClipRRect(
                                           borderRadius: BorderRadius.circular(99),
                                           child: LinearProgressIndicator(
                                             value: d.progresDibawa,
-                                            minHeight: 7,
-                                            backgroundColor: Colors.white.withValues(alpha: 0.25),
+                                            minHeight: 6,
+                                            backgroundColor: Colors.white.withValues(alpha: 0.22),
                                             valueColor:
                                                 const AlwaysStoppedAnimation(AppColors.amber),
                                           ),
