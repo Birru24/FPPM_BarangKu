@@ -384,7 +384,7 @@ class _DaftarDetailScreenState extends State<DaftarDetailScreen> {
                                             ),
                                             const SizedBox(width: 10),
                                             BakoMascot(
-                                              size: 52,
+                                              size: 72,
                                               mood: d.semuaDikemas
                                                   ? BakoMood.happy
                                                   : BakoMood.smile,
