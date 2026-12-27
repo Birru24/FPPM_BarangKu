@@ -652,7 +652,7 @@ class _FilledHomeContent extends StatelessWidget {
                   height: 52,
                   alignment: Alignment.center,
                   decoration: const BoxDecoration(
-                    color: AppColors.amberPale,
+                    color: AppColors.blue,
                     shape: BoxShape.circle,
                   ),
                   child: const BakoMascot(size: 40, mood: BakoMood.smile),
