@@ -762,62 +762,70 @@ class _OtherListTile extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppColors.border.withValues(alpha: 0.65)),
         ),
         child: Row(
           children: [
             isOwn
                 ? Container(
-                    width: 40,
-                    height: 40,
+                    width: 36,
+                    height: 36,
                     decoration: const BoxDecoration(
                       color: AppColors.bluePale,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(LucideIcons.backpack, size: 19, color: AppColors.navy),
+                    child: const Icon(LucideIcons.backpack, size: 17, color: AppColors.navy),
                   )
-                : MemberAvatar(name: pemilik, size: 40, backgroundColor: AppColors.amberPale),
-            const SizedBox(width: 12),
+                : MemberAvatar(name: pemilik, size: 36, backgroundColor: AppColors.amberPale),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(daftar.judul, style: AppText.subtitle),
+                  Text(
+                    daftar.judul,
+                    style: AppText.subtitle.copyWith(fontSize: 15),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   Text(
                     isOwn
                         ? '${daftar.totalBarang} barang · ${daftar.jumlahAnggota == 1 ? 'cuma kamu' : '${daftar.jumlahAnggota} orang'}'
                         : 'dari $pemilik · ${daftar.totalBarang} barang',
-                    style: AppText.caption,
+                    style: AppText.caption.copyWith(fontSize: 12),
                   ),
                 ],
               ),
             ),
+            const SizedBox(width: 8),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
                 color: badgeBg,
                 borderRadius: BorderRadius.circular(99),
                 border: isReadyReturn
-                    ? Border.all(color: AppColors.amber.withValues(alpha: 0.55))
+                    ? Border.all(color: AppColors.amber.withValues(alpha: 0.55), width: 0.9)
                     : null,
               ),
               child: Text(
                 daftar.diarsipkan
-                    ? 'Arsip · Selesai'
+                    ? 'Arsip'
                     : daftar.semuaDikemasPulang
-                        ? 'Selesai pulang'
+                        ? 'Selesai'
                         : daftar.semuaDikemas
-                            ? 'Siap kemas pulang'
+                            ? 'Siap pulang'
                             : isOwn
                                 ? 'Pribadi'
-                                : 'Kamu bawa $myCount',
+                                : 'Bawa $myCount',
                 style: AppText.caption.copyWith(
+                  fontSize: 11,
+                  height: 1.2,
                   color: badgeFg,
                   fontWeight: FontWeight.w700,
                 ),
