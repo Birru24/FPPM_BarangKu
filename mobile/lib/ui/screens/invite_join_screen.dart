@@ -171,12 +171,12 @@ class _InviteJoinScreenState extends State<InviteJoinScreen> {
                                   ),
                                 ),
                                 const SizedBox(height: 14),
-                                // Kartu mint "Hai!" + Bako
+                                // Kartu "Hai!" + Bako
                                 Container(
                                   width: double.infinity,
                                   padding: const EdgeInsets.all(20),
                                   decoration: BoxDecoration(
-                                    color: AppColors.mint,
+                                    color: AppColors.blueLight,
                                     borderRadius: BorderRadius.circular(AppRadius.card),
                                   ),
                                   child: Row(

@@ -1437,7 +1437,7 @@ app.get('/l/:kode', async (req, res, next) => {
   <style>
     body { font-family: system-ui, sans-serif; background: #FFFBF3; color: #002C6E; margin: 0; padding: 24px; display: flex; justify-content: center; }
     .card { max-width: 420px; width: 100%; background: #fff; border-radius: 24px; padding: 24px; box-shadow: 0 10px 30px rgba(0,44,110,.08); }
-    .hero { background: #BDEBDA; border-radius: 18px; padding: 20px; margin-bottom: 18px; }
+    .hero { background: #DBEAFE; border-radius: 18px; padding: 20px; margin-bottom: 18px; }
     .hero h1 { margin: 0 0 6px; font-size: 24px; }
     .meta { font-size: 14px; color: #5B6E91; margin-bottom: 18px; }
     .btn { display: block; text-align: center; background: #002C6E; color: #fff; text-decoration: none; padding: 14px; border-radius: 999px; font-weight: 700; }

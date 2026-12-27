@@ -9,15 +9,15 @@ class AppColors {
   static const cream = Color(0xFFFFFBF3);
   static const navy = Color(0xFF002C6E);
   static const amber = Color(0xFFFCB814);
-  static const blue = Color(0xFF6C9BF2);
-  static const blueLight = Color(0xFFDCE7FA);
-  static const bluePale = Color(0xFFE6ECF7);
-  static const mint = Color(0xFFBDEBDA);
-  static const amberPale = Color(0xFFFFF1C7);
-  static const muted = Color(0xFF5B6E91);
-  static const border = Color(0xFFB9C6DE);
+  static const amberDeep = Color(0xFFD98A00);
+  static const amberPale = Color(0xFFFFF4D6);
+  static const blue = Color(0xFF3B82F6);
+  static const blueLight = Color(0xFFDBEAFE);
+  static const bluePale = Color(0xFFF1F5FD);
+  static const muted = Color(0xFF526585);
+  static const border = Color(0xFFCBD7EC);
   static const danger = Color(0xFFD94C4C);
-  static const dangerPale = Color(0xFFFBE4E4);
+  static const dangerPale = Color(0xFFFDE8E8);
   static const white = Colors.white;
 }
 

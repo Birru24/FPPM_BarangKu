@@ -38,7 +38,7 @@ class MemberAvatar extends StatelessWidget {
   static const _palette = [
     AppColors.amber,
     AppColors.blueLight,
-    AppColors.mint,
+    AppColors.bluePale,
     AppColors.amberPale,
   ];
 

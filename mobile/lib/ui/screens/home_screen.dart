@@ -274,7 +274,7 @@ class _EmptyHomeContent extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppColors.mint,
+              color: AppColors.blueLight,
               borderRadius: BorderRadius.circular(20),
             ),
             child: const Row(
@@ -400,116 +400,130 @@ class _FilledHomeContent extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.card),
             child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.fromLTRB(20, 20, 18, 20),
               decoration: BoxDecoration(
                 color: AppColors.amber,
                 borderRadius: BorderRadius.circular(AppRadius.card),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.amber.withValues(alpha: 0.35),
+                    blurRadius: 18,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: AppColors.navy,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                primaryIsOngoingReturn
+                                    ? LucideIcons.mapPin
+                                    : LucideIcons.calendar,
+                                size: 13,
+                                color: AppColors.amber,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                primaryIsOngoingReturn
+                                    ? 'Sedang berlangsung'
+                                    : AppFormatters.countdownBerangkat(
+                                        primary.tanggalBerangkat),
+                                style: AppText.caption.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          primary.judul,
+                          style: AppText.headline.copyWith(fontSize: 23),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          primaryIsOngoingReturn
+                              ? '${primary.totalBarang} barang · cek sebelum pulang'
+                              : '${primary.totalBarang} barang · ${primary.jumlahAnggota} orang',
+                          style: AppText.body.copyWith(
+                            fontSize: 14,
+                            color: AppColors.navy.withValues(alpha: 0.85),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: AppColors.navy,
-                                borderRadius: BorderRadius.circular(99),
+                            ElevatedButton(
+                              onPressed: () => onOpenPacking(
+                                primary,
+                                mode: primaryIsOngoingReturn
+                                    ? PackingMode.pulang
+                                    : PackingMode.berangkat,
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: AppColors.navy,
+                                minimumSize: const Size(0, 38),
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                shape: const StadiumBorder(),
+                                elevation: 0,
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(
-                                    primaryIsOngoingReturn
-                                        ? LucideIcons.mapPin
-                                        : LucideIcons.calendar,
-                                    size: 13,
-                                    color: Colors.white,
-                                  ),
-                                  const SizedBox(width: 5),
                                   Text(
                                     primaryIsOngoingReturn
-                                        ? 'Sedang berlangsung'
-                                        : AppFormatters.countdownBerangkat(
-                                            primary.tanggalBerangkat),
-                                    style: AppText.caption.copyWith(color: Colors.white),
+                                        ? 'Kemas pulang'
+                                        : 'Lanjut mengemas',
+                                    style: AppText.label.copyWith(fontSize: 13.5),
                                   ),
+                                  const SizedBox(width: 4),
+                                  const Icon(LucideIcons.chevronRight, size: 16),
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 10),
-                            Text(primary.judul, style: AppText.headline),
-                            const SizedBox(height: 4),
-                            Text(
-                              primaryIsOngoingReturn
-                                  ? '${primary.totalBarang} barang · cek sebelum pulang'
-                                  : '${primary.totalBarang} barang · ${primary.jumlahAnggota} orang',
-                              style: AppText.body.copyWith(
-                                color: AppColors.navy.withValues(alpha: 0.8),
-                              ),
+                            AvatarStack(
+                              names: primary.anggota.map((e) => e.namaTampil).toList(),
+                              size: 28,
+                              borderColor: AppColors.amber,
                             ),
                           ],
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      ProgressRing(
-                        value: primaryIsOngoingReturn
-                            ? primary.progresDikemasPulang
-                            : primary.progresDikemas,
-                        label: primaryIsOngoingReturn
-                            ? '${primary.jumlahDikemasPulang}/${primary.totalBarang}'
-                            : '${primary.jumlahDikemas}/${primary.totalBarang}',
-                        sublabel: primaryIsOngoingReturn ? 'pulang' : 'dikemas',
-                        size: 68,
-                        trackColor: AppColors.navy.withValues(alpha: 0.2),
-                        progressColor: AppColors.navy,
-                        textColor: AppColors.navy,
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      AvatarStack(
-                        names: primary.anggota.map((e) => e.namaTampil).toList(),
-                        size: 30,
-                        borderColor: AppColors.amber,
-                      ),
-                      const Spacer(),
-                      ElevatedButton(
-                        onPressed: () => onOpenPacking(
-                          primary,
-                          mode: primaryIsOngoingReturn
-                              ? PackingMode.pulang
-                              : PackingMode.berangkat,
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: AppColors.navy,
-                          minimumSize: const Size(0, 38),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          shape: const StadiumBorder(),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              primaryIsOngoingReturn
-                                  ? 'Kemas sebelum pulang'
-                                  : 'Lanjut mengemas',
-                              style: AppText.label,
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(LucideIcons.chevronRight, size: 16),
-                          ],
-                        ),
-                      ),
-                    ],
+                  const SizedBox(width: 14),
+                  ProgressRing(
+                    value: primaryIsOngoingReturn
+                        ? primary.progresDikemasPulang
+                        : primary.progresDikemas,
+                    label: primaryIsOngoingReturn
+                        ? '${primary.jumlahDikemasPulang}/${primary.totalBarang}'
+                        : '${primary.jumlahDikemas}/${primary.totalBarang}',
+                    sublabel: primaryIsOngoingReturn ? 'pulang' : 'dikemas',
+                    size: 96,
+                    trackColor: AppColors.amberPale,
+                    progressColor: AppColors.navy,
+                    textColor: AppColors.navy,
                   ),
                 ],
               ),
@@ -559,7 +573,7 @@ class _FilledHomeContent extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: AppColors.mint,
+              color: AppColors.blueLight,
               borderRadius: BorderRadius.circular(AppRadius.card),
             ),
             child: const Row(
@@ -615,7 +629,7 @@ class _FilledHomeContent extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.mint,
+              color: AppColors.blueLight,
               borderRadius: BorderRadius.circular(20),
             ),
             child: const Row(
@@ -760,7 +774,7 @@ class _OtherListTile extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
                 color: daftar.semuaDikemas
-                    ? AppColors.mint
+                    ? AppColors.blueLight
                     : isOwn
                         ? AppColors.bluePale
                         : AppColors.amberPale,

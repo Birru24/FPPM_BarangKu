@@ -223,7 +223,7 @@ class _PackingScreenState extends State<PackingScreen> {
                                 label: '$doneCount/${d.totalBarang}',
                                 size: 64,
                                 trackColor: Colors.white.withValues(alpha: 0.2),
-                                progressColor: _isPulang ? AppColors.mint : AppColors.amber,
+                                progressColor: _isPulang ? AppColors.blueLight : AppColors.amber,
                                 textColor: Colors.white,
                               ),
                               const SizedBox(width: 16),
@@ -316,7 +316,7 @@ class _PackingScreenState extends State<PackingScreen> {
                           Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: AppColors.mint,
+                              color: AppColors.blueLight,
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: Row(

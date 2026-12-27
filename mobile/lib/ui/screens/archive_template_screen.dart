@@ -198,11 +198,11 @@ class _ArchiveTemplateScreenState extends State<ArchiveTemplateScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
                 children: [
-                  // Kartu Tips Bako mint sesuai Figma
+                  // Kartu Tips Bako
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppColors.mint,
+                      color: AppColors.blueLight,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: const Row(

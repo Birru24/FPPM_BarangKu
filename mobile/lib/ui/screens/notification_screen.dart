@@ -110,7 +110,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
       case 'grup':
         return AppColors.blueLight;
       case 'arsip':
-        return AppColors.mint;
+        return AppColors.blueLight;
       default:
         return AppColors.bluePale;
     }

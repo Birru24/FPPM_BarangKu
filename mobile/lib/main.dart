@@ -68,32 +68,32 @@ class _BarangKuAppState extends State<BarangKuApp> {
         ],
         builder: (context, child) {
           if (child == null) return const SizedBox.shrink();
-          return LayoutBuilder(
-            builder: (ctx, constraints) {
-              // Di layar lebar (Chrome/Windows), jaga proporsi mobile tetap rapi di tengah
-              if (constraints.maxWidth > 540) {
-                return ColoredBox(
-                  color: const Color(0xFFF3ECE0),
-                  child: Center(
-                    child: Container(
-                      width: 430,
-                      clipBehavior: Clip.antiAlias,
-                      decoration: BoxDecoration(
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.navy.withValues(alpha: 0.10),
-                            blurRadius: 32,
-                            offset: const Offset(0, 12),
-                          ),
-                        ],
-                      ),
-                      child: child,
+          final mq = MediaQuery.of(context);
+          // Di layar lebar (Chrome/Windows), jaga proporsi mobile tetap rapi di tengah
+          if (mq.size.width <= 540) return child;
+          return ColoredBox(
+            color: const Color(0xFFF3ECE0),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 430),
+                child: MediaQuery(
+                  data: mq.copyWith(size: Size(430, mq.size.height)),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.navy.withValues(alpha: 0.10),
+                          blurRadius: 32,
+                          offset: const Offset(0, 12),
+                        ),
+                      ],
                     ),
+                    child: child,
                   ),
-                );
-              }
-              return child;
-            },
+                ),
+              ),
+            ),
           );
         },
         home: const _AuthGate(),
