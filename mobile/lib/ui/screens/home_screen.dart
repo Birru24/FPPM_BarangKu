@@ -127,35 +127,48 @@ class _HomeScreenState extends State<HomeScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Sticky Top Bar (tidak ikut di-scroll)
+            // Sticky Top Bar melengkung dengan bayangan lembut (tidak ikut di-scroll)
             Container(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
               decoration: BoxDecoration(
                 color: AppColors.cream,
-                border: Border(
-                  bottom: BorderSide(
-                    color: AppColors.border.withValues(alpha: 0.35),
-                    width: 1,
-                  ),
+                borderRadius: const BorderRadius.vertical(
+                  bottom: Radius.circular(24),
                 ),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.navy.withValues(alpha: 0.06),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
               ),
               child: Row(
                 children: [
-                  const BakoMascot(size: 36, mood: BakoMood.smile),
-                  const SizedBox(width: 10),
+                  const BakoMascot(size: 46, mood: BakoMood.smile),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Halo, ${user.nama}!', style: AppText.title),
+                        Text(
+                          'Halo, ${user.nama}!',
+                          style: AppText.headline.copyWith(fontSize: 22),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
                         Text(
                           AppFormatters.hariTanggal(DateTime.now()),
-                          style: AppText.caption,
+                          style: AppText.body.copyWith(
+                            fontSize: 13.5,
+                            color: AppColors.navy.withValues(alpha: 0.78),
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  // Tombol lonceng notifikasi (sesuai Figma Beranda Terisi)
+                  // Tombol lonceng notifikasi bulat biru muda dengan titik navy berbingkai putih
                   InkWell(
                     onTap: () async {
                       await Navigator.push(
@@ -166,27 +179,34 @@ class _HomeScreenState extends State<HomeScreen> {
                     },
                     borderRadius: BorderRadius.circular(99),
                     child: Container(
-                      width: 40,
-                      height: 40,
+                      width: 44,
+                      height: 44,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.blueLight,
                         shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.blueLight),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.navy.withValues(alpha: 0.06),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
                       ),
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
-                          const Icon(LucideIcons.bell, size: 19, color: AppColors.navy),
+                          const Icon(LucideIcons.bell, size: 21, color: AppColors.navy),
                           if (session.unreadNotifCount > 0)
                             Positioned(
-                              top: 8,
+                              top: 9,
                               right: 9,
                               child: Container(
-                                width: 8,
-                                height: 8,
-                                decoration: const BoxDecoration(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
                                   color: AppColors.navy,
                                   shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white, width: 1.8),
                                 ),
                               ),
                             ),
@@ -206,7 +226,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     borderRadius: BorderRadius.circular(99),
                     child: MemberAvatar(
                       name: user.nama,
-                      size: 40,
+                      size: 44,
                       backgroundColor: AppColors.amber,
                       photo: user.fotoProfil,
                     ),
