@@ -449,7 +449,7 @@ class _PackingScreenState extends State<PackingScreen> {
                               shape: const StadiumBorder(),
                             ),
                             child: const Text(
-                              'Detail barang',
+                              'Detail daftar',
                               style: AppText.label,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
