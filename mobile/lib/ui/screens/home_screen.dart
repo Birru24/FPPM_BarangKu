@@ -622,26 +622,37 @@ class _FilledHomeContent extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        // Kartu Tips Bako mint (sesuai Figma Beranda Terisi)
+        // Kartu Tips Bako (putih bersih dengan aksen amber lembut agar tidak tabrakan dengan Template)
         InkWell(
           onTap: onOpenTemplates,
           borderRadius: BorderRadius.circular(20),
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.blueLight,
+              color: Colors.white,
               borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                BakoMascot(size: 48, mood: BakoMood.smile),
-                SizedBox(width: 12),
-                Expanded(
+                Container(
+                  width: 52,
+                  height: 52,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: AppColors.amberPale,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const BakoMascot(size: 40, mood: BakoMood.smile),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
                   child: Text(
                     'Tips Bako: simpan daftar jadi template, besok tinggal pakai lagi.',
                     style: AppText.body,
                   ),
                 ),
+                const Icon(LucideIcons.chevronRight, size: 18, color: AppColors.muted),
               ],
             ),
           ),
@@ -732,6 +743,23 @@ class _OtherListTile extends StatelessWidget {
     final pemilik = daftar.pemilik?.namaTampil ?? 'Teman';
     final myCount = daftar.jumlahDibawaToken(me?.tokenAkses);
 
+    final isFinished = daftar.diarsipkan || daftar.semuaDikemasPulang;
+    final isReadyReturn = !isFinished && daftar.semuaDikemas;
+
+    final Color badgeBg = isFinished
+        ? AppColors.navy
+        : isReadyReturn
+            ? AppColors.amberPale
+            : isOwn
+                ? AppColors.bluePale
+                : AppColors.blueLight;
+
+    final Color badgeFg = isFinished
+        ? Colors.white
+        : isOwn && !isReadyReturn
+            ? AppColors.muted
+            : AppColors.navy;
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(18),
@@ -740,7 +768,7 @@ class _OtherListTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.blueLight),
+          border: Border.all(color: AppColors.border.withValues(alpha: 0.65)),
         ),
         child: Row(
           children: [
@@ -754,7 +782,7 @@ class _OtherListTile extends StatelessWidget {
                     ),
                     child: const Icon(LucideIcons.backpack, size: 19, color: AppColors.navy),
                   )
-                : MemberAvatar(name: pemilik, size: 40, backgroundColor: AppColors.blueLight),
+                : MemberAvatar(name: pemilik, size: 40, backgroundColor: AppColors.amberPale),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -773,12 +801,11 @@ class _OtherListTile extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: daftar.semuaDikemas
-                    ? AppColors.blueLight
-                    : isOwn
-                        ? AppColors.bluePale
-                        : AppColors.amberPale,
+                color: badgeBg,
                 borderRadius: BorderRadius.circular(99),
+                border: isReadyReturn
+                    ? Border.all(color: AppColors.amber.withValues(alpha: 0.55))
+                    : null,
               ),
               child: Text(
                 daftar.diarsipkan
@@ -791,7 +818,7 @@ class _OtherListTile extends StatelessWidget {
                                 ? 'Pribadi'
                                 : 'Kamu bawa $myCount',
                 style: AppText.caption.copyWith(
-                  color: AppColors.navy,
+                  color: badgeFg,
                   fontWeight: FontWeight.w700,
                 ),
               ),
